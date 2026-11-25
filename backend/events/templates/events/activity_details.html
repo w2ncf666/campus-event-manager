@@ -1,7 +1,11 @@
-<p>活动时点使用北京时间（Asia/Shanghai）。</p>
-<dl>
+<p class="section-note">活动时点使用北京时间（Asia/Shanghai）。</p>
+<dl class="detail-grid">
   {% for field in activity_details %}
-    <dt>{{ field.label }}</dt>
-    <dd>{{ field.value|date:"Y-m-d H:i:s"|default:field.value }}</dd>
+    {% if not omit_highlights or field.name != 'title' and field.name != 'location' and field.name != 'starts_at' %}
+      <div>
+        <dt>{{ field.label }}</dt>
+        <dd>{{ field.value|date:"Y-m-d H:i:s"|default:field.value }}</dd>
+      </div>
+    {% endif %}
   {% endfor %}
 </dl>

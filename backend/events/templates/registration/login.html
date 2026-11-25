@@ -1,19 +1,18 @@
-<!doctype html>
-<html lang="zh-Hans">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>工作人员登录</title>
-</head>
-<body>
-  <main>
+{% extends 'events/base.html' %}
+{% block title %}工作人员登录{% endblock %}
+{% block main_class %}auth-layout{% endblock %}
+
+{% block content %}
+  <section class="surface panel auth-panel">
     <h1>工作人员登录</h1>
-    <form method="post">
+    <form class="fields auth-form" method="post">
       {% csrf_token %}
-      {{ form.as_p }}
+      {% if form.non_field_errors %}<div class="notice notice-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form.visible_fields %}
+        {% include 'events/field.html' with field=field only %}
+      {% endfor %}
       <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit">登录</button>
+      <button class="button button-primary" type="submit">登录</button>
     </form>
-  </main>
-</body>
-</html>
+  </section>
+{% endblock %}
