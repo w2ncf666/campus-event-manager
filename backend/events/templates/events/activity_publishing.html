@@ -13,13 +13,7 @@
       <p role="alert">现有席位与活动容量不一致，请联系维护人员核对。</p>
     {% elif seat_count %}
       <p role="status">已发布，已创建 {{ seat_count }} 个席位。</p>
-      <p>活动时点使用北京时间（Asia/Shanghai）。</p>
-      <dl>
-        {% for field in form %}
-          <dt>{{ field.label }}</dt>
-          <dd>{{ field.value|date:"Y-m-d H:i:s"|default:field.value }}</dd>
-        {% endfor %}
-      </dl>
+      {% include 'events/activity_details.html' with activity_details=form only %}
     {% else %}
       <p>待发布</p>
       <p>请按表单顺序填写北京时间。缺席判定须早于活动结束，其余相邻时点可相同。</p>

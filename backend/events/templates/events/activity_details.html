@@ -1,0 +1,7 @@
+<p>活动时点使用北京时间（Asia/Shanghai）。</p>
+<dl>
+  {% for field in activity_details %}
+    <dt>{{ field.label }}</dt>
+    <dd>{{ field.value|date:"Y-m-d H:i:s"|default:field.value }}</dd>
+  {% endfor %}
+</dl>

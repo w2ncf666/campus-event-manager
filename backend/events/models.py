@@ -70,6 +70,16 @@ class Participant(models.Model):
         ]
 
 
+class PersonalCredential(models.Model):
+    participant = models.ForeignKey(Participant, on_delete=models.CASCADE)
+    token_digest = models.CharField(max_length=64, unique=True)
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("participant", "-id"), name="personal_credential_latest_idx")]
+
+
 class Registration(models.Model):
     class InitialCategory(models.TextChoices):
         FORMAL = "formal", "正式"

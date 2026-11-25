@@ -53,3 +53,16 @@ class ActivityPublishForm(forms.ModelForm):
                 None: "请按表单顺序安排各时点，缺席判定须早于活动结束。",
             },
         }
+
+
+class IssueCredentialForm(forms.Form):
+    participant_id = forms.IntegerField(min_value=1, max_value=2**63 - 1)
+    previous_credential_id = forms.IntegerField(min_value=0, max_value=2**63 - 1)
+
+
+class ParticipantEntryForm(forms.Form):
+    credential = forms.CharField(
+        label="个人凭证",
+        max_length=128,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+    )

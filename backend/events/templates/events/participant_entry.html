@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学生本人入口</title>
+</head>
+<body>
+  <main>
+    <h1>学生本人入口</h1>
+    {% if denied %}<p role="alert">请用本场有效个人凭证进入本人页面。</p>{% endif %}
+    <form method="post" action="{% url 'participant_entry' activity_id %}">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">进入本人页面</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的活动</title>
+</head>
+<body>
+  <main>
+    <h1>我的活动</h1>
+    <p>{{ participant.name }}（{{ participant.student_number }}）</p>
+    <p>报名状态：{{ status }}</p>
+    {% if waitlist_position %}<p>候补位置：第 {{ waitlist_position }} 位</p>{% endif %}
+    <h2>活动信息</h2>
+    {% include 'events/activity_details.html' with activity_details=activity_details only %}
+    <form method="post" action="{% url 'participant_session_end' participant.activity_id participant.pk %}">
+      {% csrf_token %}
+      <button type="submit">退出本人会话</button>
+    </form>
+  </main>
+</body>
+</html>

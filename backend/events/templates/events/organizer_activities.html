@@ -10,7 +10,10 @@
     <h1>我负责的活动</h1>
     <ul>
       {% for activity in activities %}
-        <li><a href="{% url 'activity_publishing' activity.pk %}">{{ activity.title }}</a></li>
+        <li>
+          <a href="{% url 'activity_publishing' activity.pk %}">{{ activity.title }}</a>
+          <a href="{% url 'participant_credentials' activity.pk %}">个人凭证</a>
+        </li>
       {% empty %}
         <li>你还没有获授权的活动。</li>
       {% endfor %}
