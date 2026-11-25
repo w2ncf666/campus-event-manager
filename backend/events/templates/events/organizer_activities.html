@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我负责的活动</title>
+</head>
+<body>
+  <main>
+    <h1>我负责的活动</h1>
+    <ul>
+      {% for activity in activities %}
+        <li><a href="{% url 'activity_publishing' activity.pk %}">{{ activity.title }}</a></li>
+      {% empty %}
+        <li>你还没有获授权的活动。</li>
+      {% endfor %}
+    </ul>
+  </main>
+</body>
+</html>

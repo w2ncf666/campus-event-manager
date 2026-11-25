@@ -22,6 +22,8 @@ def submit_registration(activity_id, participant_id, *, request_id):
     existing = participant.registrations.filter(request_id=request_id).first()
     if existing is not None:
         return existing
+    if not activity.seat_set.exists():
+        raise SignupError("This activity has not been published.")
     if now >= activity.registration_closes_at:
         raise SignupError("Registration has closed.")
     if (

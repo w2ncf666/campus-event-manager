@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>活动发布</title>
+</head>
+<body>
+  <main>
+    <a href="{% url 'organizer_activities' %}">我负责的活动</a>
+    <h1>活动发布</h1>
+    {% if incomplete_seats %}
+      <p role="alert">现有席位与活动容量不一致，请联系维护人员核对。</p>
+    {% elif seat_count %}
+      <p role="status">已发布，已创建 {{ seat_count }} 个席位。</p>
+      <p>活动时点使用北京时间（Asia/Shanghai）。</p>
+      <dl>
+        {% for field in form %}
+          <dt>{{ field.label }}</dt>
+          <dd>{{ field.value|date:"Y-m-d H:i:s"|default:field.value }}</dd>
+        {% endfor %}
+      </dl>
+    {% else %}
+      <p>待发布</p>
+      <p>请按表单顺序填写北京时间。缺席判定须早于活动结束，其余相邻时点可相同。</p>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">发布活动</button>
+      </form>
+    {% endif %}
+  </main>
+</body>
+</html>

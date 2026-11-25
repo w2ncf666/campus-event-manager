@@ -25,6 +25,61 @@ python manage.py test --noinput
 
 MySQL 测试账号须能创建和清理专用测试库。GitHub Actions 使用独立的 MySQL 8.4.13 服务运行空库迁移和全部测试。涉及行锁的测试在 SQLite 上跳过。
 
+## 本地演示活动发布
+
+在 `D:\campus-event-manager` 用 PowerShell 执行以下命令。它会在本机 SQLite 中预置两场模拟草稿，各分配一位负责人，并打印账号、密码和目标活动路径。每次执行都会添加一组新的模拟数据。
+
+负责人可以配置已授权的草稿。发布后页面显示活动配置和席位数。发布表单接受 1 至 10,000 个席位，每场活动只初始化一次席位。
+
+```powershell
+$env:DATABASE_ENGINE = 'sqlite'
+.\.venv\Scripts\python.exe backend/manage.py migrate --noinput
+$publishDemoSeed = @'
+from datetime import datetime
+from secrets import token_hex, token_urlsafe
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.urls import reverse
+from events.models import Activity, ActivityStaff
+
+times = {
+    'registration_closes_at': '2026-11-26T22:00+08:00',
+    'invitation_stops_at': '2026-11-28T12:00+08:00',
+    'latest_confirmation_at': '2026-11-28T13:30+08:00',
+    'starts_at': '2026-11-28T14:00+08:00',
+    'release_starts_at': '2026-11-28T14:30+08:00',
+    'absence_at': '2026-11-28T15:00+08:00',
+    'ends_at': '2026-11-28T16:00+08:00',
+}
+schedule = {field: datetime.fromisoformat(value) for field, value in times.items()}
+suffix = token_hex(4)
+password = token_urlsafe(12)
+with transaction.atomic():
+    for prefix in ('publish-demo', 'other-demo'):
+        username = f'{prefix}-{suffix}'
+        user = get_user_model().objects.create_user(username, password=password)
+        draft = Activity.objects.create(title=username, location='Court 2', capacity=8, **schedule)
+        ActivityStaff.objects.create(activity=draft, user=user, role=ActivityStaff.Role.ORGANIZER)
+        print(username, reverse('activity_publishing', args=[draft.pk]))
+print('Demo password:', password)
+'@
+.\.venv\Scripts\python.exe backend/manage.py shell --no-imports --command $publishDemoSeed
+.\.venv\Scripts\python.exe backend/manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+1. 打开 `http://127.0.0.1:8000/activities/`，用 `publish-demo-…` 登录并选择同名草稿。
+2. 把容量改为 `5`。先将最晚确认改为 `14:01` 并提交，此时开场为 `14:00`，页面会提示时点顺序错误并显示待发布。也可把邀请时限填为 `0`，检查表单会拒绝提交。
+3. 将最晚确认恢复为 `13:30`、邀请时限恢复为 `120`，再发布。页面显示「已发布，已创建 5 个席位」。
+4. 在独立浏览器会话用 `other-demo-…` 登录，访问终端打印的 `publish-demo-…` 活动路径，应返回 HTTP 403。
+
+单独运行发布测试时，Django 使用独立 SQLite 测试库。
+
+```powershell
+$env:DATABASE_ENGINE = 'sqlite'
+.\.venv\Scripts\python.exe backend/manage.py test events.test_activity_publishing --noinput
+```
+
 ## 共用名单接口
 
 | 模块 | 接入方式 |
