@@ -52,9 +52,10 @@ def start_participant_session(request, *, activity_id, token):
     return ParticipantSession(activity_id=activity_id, participant_id=participant_id)
 
 
-def require_participant_session(request, *, activity_id, participant_id=None):
+def require_participant_session(request, *, activity_id, participant_id=None, reload_session=False):
     """Read the current student identity for this activity or raise PermissionDenied."""
-    credential_id = request.session.get(_SESSION_KEY)
+    session_data = request.session.load() if reload_session else request.session
+    credential_id = session_data.get(_SESSION_KEY)
     if credential_id is not None:
         credentials = _current_credentials(activity_id).filter(pk=credential_id)
         if participant_id is not None:

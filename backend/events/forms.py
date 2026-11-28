@@ -66,3 +66,16 @@ class ParticipantEntryForm(forms.Form):
         max_length=128,
         widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
     )
+
+
+class ParticipantSignupForm(forms.Form):
+    request_id = forms.UUIDField(widget=forms.HiddenInput)
+    previous_registration_id = forms.IntegerField(
+        min_value=0, max_value=2**63 - 1, widget=forms.HiddenInput
+    )
+
+
+class ParticipantWithdrawalForm(forms.Form):
+    registration_id = forms.IntegerField(
+        min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput
+    )

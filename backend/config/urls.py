@@ -8,6 +8,8 @@ from events.views import (
     participant_entry,
     participant_self,
     participant_session_end,
+    participant_signup,
+    participant_withdraw,
 )
 
 
@@ -18,6 +20,16 @@ urlpatterns = [
     path("activities/<int:activity_id>/credentials/", participant_credentials, name="participant_credentials"),
     path("activities/<int:activity_id>/student/enter/", participant_entry, name="participant_entry"),
     path("activities/<int:activity_id>/student/<int:participant_id>/", participant_self, name="participant_self"),
+    path(
+        "activities/<int:activity_id>/student/<int:participant_id>/signup/",
+        participant_signup,
+        name="participant_signup",
+    ),
+    path(
+        "activities/<int:activity_id>/student/<int:participant_id>/withdraw/",
+        participant_withdraw,
+        name="participant_withdraw",
+    ),
     path(
         "activities/<int:activity_id>/student/<int:participant_id>/exit/",
         participant_session_end,

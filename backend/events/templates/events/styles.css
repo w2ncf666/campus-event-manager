@@ -242,6 +242,7 @@ button, input, textarea { font: inherit; }
 .status-title { color: var(--accent-dark); font-size: clamp(1.05rem, 3vw, 1.32rem); font-weight: 750; }
 .waitlist-position { font-weight: 650; }
 .student-identity { color: var(--muted); font-size: .9rem; }
+.student-registration-action { margin-top: .45rem; }
 .student-schedule { margin-top: 1rem; }
 .detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.2rem; margin-top: .9rem; }
 .detail-grid > div { min-inline-size: 0; padding: .7rem 0; border-top: 1px solid var(--line); }

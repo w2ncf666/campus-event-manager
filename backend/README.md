@@ -27,7 +27,7 @@ MySQL 测试账号须能创建和清理专用测试库。GitHub Actions 使用�
 
 ## 本地演示活动发布
 
-在 `D:\campus-event-manager` 用 PowerShell 执行以下命令。它会在本机 SQLite 中预置两场模拟草稿，每场都有一位负责人和两条已核验的模拟学生记录。命令会打印负责人账号、密码和活动路径，每次执行会添加一组新的模拟数据。
+在 `D:\campus-event-manager` 用 PowerShell 执行以下命令。它会在本机 SQLite 中预置两场模拟草稿，每场都有一位负责人和两条已核验的模拟学生记录。报名设为次日截止，随后一天开场。命令会打印负责人账号、密码和活动路径，每次执行会添加一组新的模拟数据。
 
 负责人可以配置已授权的草稿。发布后页面显示活动配置和席位数。发布表单接受 1 至 10,000 个席位，每场活动只初始化一次席位。
 
@@ -35,22 +35,25 @@ MySQL 测试账号须能创建和清理专用测试库。GitHub Actions 使用�
 $env:DATABASE_ENGINE = 'sqlite'
 .\.venv\Scripts\python.exe backend/manage.py migrate --noinput
 $publishDemoSeed = @'
-from datetime import datetime
+from datetime import datetime, timedelta
 from secrets import token_hex, token_urlsafe
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 from events.models import Activity, ActivityStaff, Participant
 
+registration_day = timezone.localdate() + timedelta(days=1)
+event_day = registration_day + timedelta(days=1)
 times = {
-    'registration_closes_at': '2026-11-26T22:00+08:00',
-    'invitation_stops_at': '2026-11-28T12:00+08:00',
-    'latest_confirmation_at': '2026-11-28T13:30+08:00',
-    'starts_at': '2026-11-28T14:00+08:00',
-    'release_starts_at': '2026-11-28T14:30+08:00',
-    'absence_at': '2026-11-28T15:00+08:00',
-    'ends_at': '2026-11-28T16:00+08:00',
+    'registration_closes_at': f'{registration_day}T22:00+08:00',
+    'invitation_stops_at': f'{event_day}T12:00+08:00',
+    'latest_confirmation_at': f'{event_day}T13:30+08:00',
+    'starts_at': f'{event_day}T14:00+08:00',
+    'release_starts_at': f'{event_day}T14:30+08:00',
+    'absence_at': f'{event_day}T15:00+08:00',
+    'ends_at': f'{event_day}T16:00+08:00',
 }
 schedule = {field: datetime.fromisoformat(value) for field, value in times.items()}
 suffix = token_hex(4)
@@ -83,11 +86,17 @@ print('Demo password:', password)
 2. 用另一个浏览器会话打开学生入口，提交个人凭证。活动已发布时，可看到本场活动信息、本人的学号和报名状态。输入学号会被拒绝。
 3. 回到负责人名单点击「换发」。在原学生会话刷新本人页面会收到 `403`。原凭证无法重新进入，新凭证进入相同的本人页面。
 
-发布与本人身份的自动化验收使用独立 SQLite 测试库。
+### 报名、退出和重报演示
+
+1. 新建一组模拟草稿，在负责人页把第一场容量设为 `1` 并发布，给两位模拟学生分别签发个人凭证。
+2. 两人各用独立的浏览器会话进入同一场活动。甲点击「提交报名」后成为线上正式，乙提交后显示「候补位置：第 1 位」。
+3. 甲点击「退出报名」后页面显示「已退出」。报名截止前点击「重新报名」，甲进入队尾，乙刷新后仍排在第 1 位。
+
+发布、本人身份与报名操作的自动化验收使用独立 SQLite 测试库。在仓库根目录执行：
 
 ```powershell
 $env:DATABASE_ENGINE = 'sqlite'
-.\.venv\Scripts\python.exe backend/manage.py test events.test_activity_publishing events.test_participant_identity --noinput
+.\.venv\Scripts\python.exe backend/manage.py test events.test_activity_publishing events.test_participant_identity events.test_participant_registration --noinput
 ```
 
 ## 共用名单接口
@@ -118,7 +127,7 @@ from events.seats import lock_activity
 student = require_participant_session(request, activity_id=activity_id)
 with transaction.atomic():
     lock_activity(student.activity_id)
-    student = require_participant_session(request, activity_id=activity_id)
+    student = require_participant_session(request, activity_id=activity_id, reload_session=True)
     result = respond_invitation(student.activity_id, student.participant_id, invite_token, code)
 ```
 

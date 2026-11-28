@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from secrets import token_urlsafe
+from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -13,7 +14,13 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from .forms import ActivityPublishForm, IssueCredentialForm, ParticipantEntryForm
+from .forms import (
+    ActivityPublishForm,
+    IssueCredentialForm,
+    ParticipantEntryForm,
+    ParticipantSignupForm,
+    ParticipantWithdrawalForm,
+)
 from .identity import (
     credential_digest,
     end_participant_session,
@@ -23,6 +30,7 @@ from .identity import (
 from .invitations import unreserved_waitlist
 from .models import Activity, ActivityStaff, Participant, PersonalCredential, Registration, Seat
 from .seats import active_holds, activities_with_seat_totals, current_registrations, lock_activity
+from .signups import SignupError, submit_registration, withdraw_registration
 
 
 def _organizer_roles(user_id):
@@ -163,8 +171,7 @@ def participant_entry(request, activity_id):
     )
 
 
-def _participant_status(identity, *, invitation_stops_at):
-    now = timezone.now()
+def _current_registration(identity, now):
     holds = active_holds(identity.activity_id, now)
     queue = unreserved_waitlist(identity.activity_id, now)
     waiting_ahead = (
@@ -174,7 +181,7 @@ def _participant_status(identity, *, invitation_stops_at):
         .annotate(total=Count("pk"))
         .values("total")
     )
-    registration = (
+    return (
         current_registrations(identity.activity_id)
         .filter(participant_id=identity.participant_id)
         .annotate(
@@ -184,6 +191,9 @@ def _participant_status(identity, *, invitation_stops_at):
         )
         .first()
     )
+
+
+def _participant_status(registration, activity, now):
     if registration is None:
         return "未报名", None
     if registration.status != Registration.Status.WAITLISTED:
@@ -191,11 +201,44 @@ def _participant_status(identity, *, invitation_stops_at):
 
     if registration.has_live_invitation:
         return "待确认", None
-    if not registration.in_waitlist:
+    if not registration.in_waitlist or now >= activity.starts_at:
         return Registration.Status.ONSITE_ONLY.label, None
-    if now >= invitation_stops_at:
+    if now >= activity.invitation_stops_at:
         return registration.get_status_display(), None
     return registration.get_status_display(), (registration.waiting_ahead or 0) + 1
+
+
+def _render_participant_self(request, identity, *, error=None, http_status=200):
+    participant = get_object_or_404(
+        Participant.objects.select_related("activity"),
+        activity_id=identity.activity_id, pk=identity.participant_id,
+    )
+    activity = participant.activity
+    now = timezone.now()
+    registration = _current_registration(identity, now)
+    status, position = _participant_status(registration, activity, now)
+    registration_open = now < activity.registration_closes_at
+    has_active_registration = (
+        registration is not None and registration.status != Registration.Status.WITHDRAWN
+    )
+    signup_form = None
+    if registration_open and not has_active_registration:
+        signup_form = ParticipantSignupForm(initial={
+            "request_id": uuid4(),
+            "previous_registration_id": registration.pk if registration else 0,
+        })
+    withdrawal_form = None
+    if has_active_registration and now < activity.starts_at:
+        withdrawal_form = ParticipantWithdrawalForm(initial={"registration_id": registration.pk})
+
+    return render(request, "events/participant_self.html", {
+        "participant": participant, "status": status, "waitlist_position": position,
+        "activity_details": ActivityPublishForm(instance=activity),
+        "signup_form": signup_form, "withdrawal_form": withdrawal_form,
+        "is_reapplying": registration is not None and registration.status == Registration.Status.WITHDRAWN,
+        "registration_open": registration_open, "activity_started": now >= activity.starts_at,
+        "registration_error": error,
+    }, status=http_status)
 
 
 @never_cache
@@ -210,20 +253,70 @@ def participant_self(request, activity_id, participant_id):
             "form": ParticipantEntryForm(), "denied": True, "activity_id": activity_id,
         }, status=403)
 
-    participant = get_object_or_404(
-        Participant.objects.select_related("activity"),
-        activity_id=identity.activity_id, pk=identity.participant_id,
+    return _render_participant_self(request, identity)
+
+
+def _lock_participant_activity(request, identity):
+    try:
+        lock_activity(identity.activity_id)
+    except Activity.DoesNotExist as error:
+        raise Http404 from error
+    require_participant_session(
+        request, activity_id=identity.activity_id, participant_id=identity.participant_id,
+        reload_session=True,
     )
-    status, position = _participant_status(identity, invitation_stops_at=participant.activity.invitation_stops_at)
-    return render(request, "events/participant_self.html", {
-        "participant": participant, "status": status, "waitlist_position": position,
-        "activity_details": ActivityPublishForm(instance=participant.activity),
-    })
+
+
+@never_cache
+@require_POST
+def participant_signup(request, activity_id, participant_id):
+    identity = require_participant_session(request, activity_id=activity_id, participant_id=participant_id)
+    form = ParticipantSignupForm(request.POST)
+    if not form.is_valid():
+        return _render_participant_self(
+            request, identity, error="报名请求无效，请重新提交。", http_status=400,
+        )
+
+    try:
+        with transaction.atomic():
+            _lock_participant_activity(request, identity)
+            submit_registration(identity.activity_id, identity.participant_id, **form.cleaned_data)
+    except SignupError as error:
+        return _render_participant_self(
+            request, identity, error=error.user_message or "无法提交报名，请查看当前报名状态。",
+            http_status=409,
+        )
+    return redirect("participant_self", identity.activity_id, identity.participant_id)
+
+
+@never_cache
+@require_POST
+def participant_withdraw(request, activity_id, participant_id):
+    identity = require_participant_session(request, activity_id=activity_id, participant_id=participant_id)
+    form = ParticipantWithdrawalForm(request.POST)
+    if not form.is_valid():
+        return _render_participant_self(
+            request, identity, error="退出请求无效，请重新提交。", http_status=400,
+        )
+
+    try:
+        with transaction.atomic():
+            _lock_participant_activity(request, identity)
+            withdraw_registration(identity.activity_id, identity.participant_id, form.cleaned_data["registration_id"])
+    except Registration.DoesNotExist as error:
+        raise Http404 from error
+    except SignupError:
+        return _render_participant_self(
+            request, identity, error="无法退出报名，请查看当前报名状态。", http_status=409,
+        )
+    return redirect("participant_self", identity.activity_id, identity.participant_id)
 
 
 @never_cache
 @require_POST
 def participant_session_end(request, activity_id, participant_id):
-    require_participant_session(request, activity_id=activity_id, participant_id=participant_id)
-    end_participant_session(request)
+    identity = require_participant_session(request, activity_id=activity_id, participant_id=participant_id)
+    with transaction.atomic():
+        _lock_participant_activity(request, identity)
+        end_participant_session(request)
     return redirect("participant_entry", activity_id)

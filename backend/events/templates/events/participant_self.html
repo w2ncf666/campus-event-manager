@@ -10,6 +10,26 @@
       <p class="status-title">报名状态：{{ status }}</p>
       {% if waitlist_position %}<p class="waitlist-position">候补位置：第 {{ waitlist_position }} 位</p>{% endif %}
       <p class="student-identity">{{ participant.name }}（{{ participant.student_number }}）</p>
+      {% if registration_error %}<p class="notice notice-error" role="alert">{{ registration_error }}</p>{% endif %}
+      {% if signup_form %}
+        <form class="student-registration-action" method="post" action="{% url 'participant_signup' participant.activity_id participant.pk %}">
+          {% csrf_token %}
+          {{ signup_form.request_id }}
+          {{ signup_form.previous_registration_id }}
+          <button class="button button-primary" type="submit">{% if is_reapplying %}重新报名{% else %}提交报名{% endif %}</button>
+        </form>
+      {% elif withdrawal_form %}
+        <form class="student-registration-action" method="post" action="{% url 'participant_withdraw' participant.activity_id participant.pk %}">
+          {% csrf_token %}
+          {{ withdrawal_form.registration_id }}
+          <button class="button button-secondary" type="submit">退出报名</button>
+        </form>
+      {% endif %}
+      {% if activity_started %}
+        <p class="section-note">活动已开场，自行退出已结束。</p>
+      {% elif not registration_open and not registration_error %}
+        <p class="section-note">报名已截止。</p>
+      {% endif %}
     </div>
     <dl class="hero-facts">
       <div>
