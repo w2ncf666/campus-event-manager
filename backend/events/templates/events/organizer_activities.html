@@ -1,0 +1,21 @@
+{% extends 'events/base.html' %}
+{% block title %}我负责的活动{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>我负责的活动</h1>
+  </div>
+  <ul class="surface rows">
+    {% for activity in activities %}
+      <li class="row-item activity-row">
+        <h2 class="row-title">{{ activity.title }}</h2>
+        <div class="row-actions">
+          <a class="button button-secondary" href="{% url 'activity_publishing' activity.pk %}" aria-label="活动发布 · {{ activity.title }}">活动发布</a>
+          <a class="button button-secondary" href="{% url 'participant_credentials' activity.pk %}" aria-label="个人凭证 · {{ activity.title }}">个人凭证</a>
+        </div>
+      </li>
+    {% empty %}
+      <li class="empty-state">你还没有获授权的活动。</li>
+    {% endfor %}
+  </ul>
+{% endblock %}
