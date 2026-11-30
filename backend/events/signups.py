@@ -10,9 +10,13 @@ from .seats import available_seats, lock_activity, occupy_seat, release_seat
 class SignupError(ValueError):
     """The requested registration action is unavailable."""
 
+    def __init__(self, message, *, user_message=None):
+        super().__init__(message)
+        self.user_message = user_message
+
 
 @transaction.atomic
-def submit_registration(activity_id, participant_id, *, request_id):
+def submit_registration(activity_id, participant_id, *, request_id, previous_registration_id=None):
     """Register a verified participant, or return the existing result for this request."""
     activity = lock_activity(activity_id)
     now = timezone.now()
@@ -22,8 +26,18 @@ def submit_registration(activity_id, participant_id, *, request_id):
     existing = participant.registrations.filter(request_id=request_id).first()
     if existing is not None:
         return existing
+    if not activity.seat_set.exists():
+        raise SignupError("This activity has not been published.")
     if now >= activity.registration_closes_at:
-        raise SignupError("Registration has closed.")
+        raise SignupError("Registration has closed.", user_message="报名已截止。")
+    if (
+        previous_registration_id is not None
+        and previous_registration_id != (participant.current_registration_id or 0)
+    ):
+        raise SignupError(
+            "This participant's registration round has changed.",
+            user_message="报名记录已更新，请根据当前状态重新操作。",
+        )
     if (
         participant.current_registration is not None
         and participant.current_registration.status != Registration.Status.WITHDRAWN

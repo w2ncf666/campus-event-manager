@@ -1,0 +1,85 @@
+{% extends 'events/base.html' %}
+{% block title %}活动发布{% endblock %}
+
+{% block content %}
+  <a class="back-link" href="{% url 'organizer_activities' %}"><span aria-hidden="true">←</span> 我负责的活动</a>
+  <div class="page-head">
+    <div>
+      <h1>活动发布</h1>
+      <p class="lead">设置活动名额、场地和各阶段时间。</p>
+    </div>
+    {% if incomplete_seats %}
+      <span class="pill pill-danger">席位待核对</span>
+    {% elif seat_count %}
+      <span class="pill pill-success" role="status">已发布，已创建 {{ seat_count }} 个席位。</span>
+    {% else %}
+      <span class="pill pill-waiting">待发布</span>
+    {% endif %}
+  </div>
+
+  {% if incomplete_seats %}
+    <p class="notice notice-error" role="alert">现有席位与活动容量不一致，请联系维护人员核对。</p>
+  {% elif seat_count %}
+    <section class="surface panel">
+      <h2>已发布的活动信息</h2>
+      {% include 'events/activity_details.html' with activity_details=form only %}
+    </section>
+  {% else %}
+    <form class="publish-form" method="post">
+      {% csrf_token %}
+      {% if form.errors %}
+        <div class="notice notice-error" role="alert">
+          <strong>请检查活动配置</strong>
+          {{ form.non_field_errors }}
+          {% for field in form %}
+            {% if field.errors %}<a class="error-link" href="#{{ field.id_for_label }}">{{ field.label }}</a>{% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="publish-layout">
+        <section class="surface panel" aria-labelledby="activity-basics">
+          <h2 id="activity-basics">基本信息</h2>
+          <div class="fields">
+            {% include 'events/field.html' with field=form.title only %}
+            {% include 'events/field.html' with field=form.location only %}
+            {% include 'events/field.html' with field=form.capacity only %}
+            {% include 'events/field.html' with field=form.invitation_minutes only %}
+          </div>
+        </section>
+
+        <section class="surface panel" aria-labelledby="activity-schedule">
+          <div class="section-head">
+            <h2 id="activity-schedule">阶段时点</h2>
+            <span class="time-zone" id="schedule-zone">北京时间</span>
+          </div>
+          <p class="section-note" id="schedule-help">按时间先后填写。缺席判定须早于活动结束，其余相邻时点可相同。</p>
+
+          <fieldset class="schedule-group" aria-describedby="schedule-zone schedule-help">
+            <legend>报名与邀请</legend>
+            <div class="fields schedule-fields">
+              {% include 'events/field.html' with field=form.registration_closes_at only %}
+              {% include 'events/field.html' with field=form.invitation_stops_at only %}
+              {% include 'events/field.html' with field=form.latest_confirmation_at only %}
+            </div>
+          </fieldset>
+
+          <fieldset class="schedule-group" aria-describedby="schedule-zone schedule-help">
+            <legend>开场与现场</legend>
+            <div class="fields schedule-fields">
+              {% include 'events/field.html' with field=form.starts_at only %}
+              {% include 'events/field.html' with field=form.release_starts_at only %}
+              {% include 'events/field.html' with field=form.absence_at only %}
+              {% include 'events/field.html' with field=form.ends_at only %}
+            </div>
+          </fieldset>
+        </section>
+      </div>
+
+      <div class="surface publish-actions">
+        <p>发布后，系统会按容量创建席位。</p>
+        <button class="button button-primary" type="submit">发布活动</button>
+      </div>
+    </form>
+  {% endif %}
+{% endblock %}

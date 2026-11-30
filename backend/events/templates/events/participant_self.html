@@ -1,0 +1,54 @@
+{% extends 'events/base.html' %}
+{% block title %}我的活动{% endblock %}
+{% block context_label %}我的活动{% endblock %}
+{% block main_class %}student-page{% endblock %}
+
+{% block content %}
+  <section class="student-hero" aria-labelledby="student-activity-title">
+    <h1 id="student-activity-title">{{ participant.activity.title }}</h1>
+    <div class="student-status{% if status == '线上正式' %} student-status-confirmed{% endif %}">
+      <p class="status-title">报名状态：{{ status }}</p>
+      {% if waitlist_position %}<p class="waitlist-position">候补位置：第 {{ waitlist_position }} 位</p>{% endif %}
+      <p class="student-identity">{{ participant.name }}（{{ participant.student_number }}）</p>
+      {% if registration_error %}<p class="notice notice-error" role="alert">{{ registration_error }}</p>{% endif %}
+      {% if signup_form %}
+        <form class="student-registration-action" method="post" action="{% url 'participant_signup' participant.activity_id participant.pk %}">
+          {% csrf_token %}
+          {{ signup_form.request_id }}
+          {{ signup_form.previous_registration_id }}
+          <button class="button button-primary" type="submit">{% if is_reapplying %}重新报名{% else %}提交报名{% endif %}</button>
+        </form>
+      {% elif withdrawal_form %}
+        <form class="student-registration-action" method="post" action="{% url 'participant_withdraw' participant.activity_id participant.pk %}">
+          {% csrf_token %}
+          {{ withdrawal_form.registration_id }}
+          <button class="button button-secondary" type="submit">退出报名</button>
+        </form>
+      {% endif %}
+      {% if activity_started %}
+        <p class="section-note">活动已开场，自行退出已结束。</p>
+      {% elif not registration_open and not registration_error %}
+        <p class="section-note">报名已截止。</p>
+      {% endif %}
+    </div>
+    <dl class="hero-facts">
+      <div>
+        <dt>开场时间（北京时间）</dt>
+        <dd>{{ participant.activity.starts_at|date:"Y-m-d H:i:s" }}</dd>
+      </div>
+      <div>
+        <dt>活动地点</dt>
+        <dd>{{ participant.activity.location|default:'地点待定' }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="surface panel student-schedule">
+    <h2>活动安排</h2>
+    {% include 'events/activity_details.html' with activity_details=activity_details omit_highlights=True only %}
+  </section>
+  <form class="session-actions" method="post" action="{% url 'participant_session_end' participant.activity_id participant.pk %}">
+    {% csrf_token %}
+    <button class="button button-secondary" type="submit">退出本人会话</button>
+  </form>
+{% endblock %}

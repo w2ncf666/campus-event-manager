@@ -1,4 +1,4 @@
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Count, Exists, F, Max, OuterRef
 from django.utils import timezone
 
 from .models import Activity, Invitation, Participant, Registration, Seat
@@ -6,6 +6,10 @@ from .models import Activity, Invitation, Participant, Registration, Seat
 
 class SeatError(ValueError):
     """The requested occupancy does not match the current activity roster."""
+
+
+def activities_with_seat_totals():
+    return Activity.objects.annotate(seat_count=Count("seat"), last_seat=Max("seat__number"))
 
 
 def lock_activity(activity_id):
