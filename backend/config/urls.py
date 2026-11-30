@@ -15,6 +15,7 @@ from events.views import (
 
 urlpatterns = [
     path("onsite/", include("events.onsite_urls")),
+    path("invitations/", include("events.invitation_urls")),
     path("accounts/login/", LoginView.as_view(), name="login"),
     path("activities/", organizer_activities, name="organizer_activities"),
     path("activities/<int:activity_id>/publish/", activity_publishing, name="activity_publishing"),

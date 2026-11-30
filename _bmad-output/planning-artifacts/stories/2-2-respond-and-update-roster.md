@@ -1,7 +1,7 @@
 ---
 story: "2.2"
 key: 2-2-respond-and-update-roster
-status: draft
+status: review
 ---
 
 # 故事 2.2 响应邀请与正式名单同步

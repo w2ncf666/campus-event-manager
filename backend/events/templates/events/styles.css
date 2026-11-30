@@ -249,7 +249,27 @@ button, input, textarea { font: inherit; }
 .detail-grid dd { margin-top: .12rem; font-weight: 620; overflow-wrap: anywhere; }
 .session-actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
 
+.invitation-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.invitation-layout > section > .section-note { margin-top: .75rem; }
+.invitation-actions { display: flex; align-items: end; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
+.invitation-actions select {
+  padding: .55rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.invitation-candidate, .invitation-holds { margin-top: .8rem; }
+.invitation-hold + .invitation-hold { margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.invitation-option { margin-top: .8rem; }
+.invitation-option summary { color: var(--accent-dark); cursor: pointer; }
+.invitation-option form { margin-top: .6rem; }
+.invitation-receipt { max-inline-size: 38rem; }
+.invitation-return { margin-top: .9rem; }
+
 @media (max-width: 56rem) {
+  .invitation-layout { grid-template-columns: 1fr; }
   .publish-layout { grid-template-columns: minmax(0, 1fr); }
   .publish-layout > :first-child .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'status' 'facts'; }

@@ -12,6 +12,7 @@
         <div class="row-actions">
           <a class="button button-secondary" href="{% url 'activity_publishing' activity.pk %}" aria-label="活动发布 · {{ activity.title }}">活动发布</a>
           <a class="button button-secondary" href="{% url 'participant_credentials' activity.pk %}" aria-label="个人凭证 · {{ activity.title }}">个人凭证</a>
+          <a class="button button-secondary" href="{% url 'invitations:manage' activity.pk %}" aria-label="候补管理 · {{ activity.title }}">候补管理</a>
         </div>
       </li>
     {% empty %}

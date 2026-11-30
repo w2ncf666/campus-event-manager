@@ -1,7 +1,7 @@
 ---
 story: "2.3"
 key: 2-3-expire-invitation-and-free-hold
-status: draft
+status: review
 ---
 
 # 故事 2.3 硬截止解除留位

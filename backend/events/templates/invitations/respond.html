@@ -1,0 +1,51 @@
+{% extends "events/base.html" %}
+{% block title %}处理候补邀请{% endblock %}
+{% block context_label %}我的活动{% endblock %}
+{% block main_class %}auth-layout{% endblock %}
+{% block content %}
+<section class="surface auth-panel" aria-labelledby="invitation-heading">
+  <h1 id="invitation-heading">处理候补邀请</h1>
+  <p class="lead">{{ activity.title }}</p>
+  {% if message %}
+    <p class="notice{% if has_error %} notice-error{% endif %}" role="{% if has_error %}alert{% else %}status{% endif %}">{{ message }}</p>
+  {% endif %}
+  {% if form %}
+    <form class="fields auth-form" method="post">
+      {% csrf_token %}
+      <div class="field" data-invite-field>
+        <label for="{{ form.invite.id_for_label }}">{{ form.invite.label }}</label>
+        {{ form.invite }}
+        {{ form.invite.errors }}
+      </div>
+      {% if identity %}
+        {% include "events/field.html" with field=form.code %}
+        {{ form.decision.errors }}
+        <div class="row-actions">
+          <button class="button button-primary" type="submit" name="decision" value="accept">接受邀请</button>
+          <button class="button button-secondary" type="submit" name="decision" value="decline">拒绝邀请</button>
+        </div>
+      {% else %}
+        <input type="hidden" name="action" value="enter">
+        {% include "events/field.html" with field=form.credential %}
+        <div><button class="button button-primary" type="submit">验证本人凭证</button></div>
+      {% endif %}
+    </form>
+  {% endif %}
+  {% if identity %}
+    <a class="back-link invitation-return" href="{% url 'participant_self' identity.activity_id identity.participant_id %}">查看我的报名</a>
+  {% endif %}
+</section>
+{% if form %}
+<script>
+  const inviteInput = document.querySelector("[data-invite]");
+  const invite = new URLSearchParams(window.location.hash.slice(1)).get("invite");
+  if (invite && /^[A-Za-z0-9_-]{43}$/.test(invite)) {
+    inviteInput.value = invite;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  if (/^[A-Za-z0-9_-]{43}$/.test(inviteInput.value)) {
+    inviteInput.closest("[data-invite-field]").hidden = true;
+  }
+</script>
+{% endif %}
+{% endblock %}

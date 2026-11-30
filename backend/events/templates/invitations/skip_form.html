@@ -1,0 +1,15 @@
+<details class="invitation-option">
+  <summary>本轮跳过</summary>
+  <form class="fields" method="post" action="{% url 'invitations:skip' activity.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="seat_id" value="{{ skip_seat.pk }}">
+    <input type="hidden" name="vacancy_round" value="{{ skip_seat.vacancy_round }}">
+    <input type="hidden" name="participant_id" value="{{ skip_participant_id }}">
+    <div class="field">
+      <label for="skip-reason-{{ skip_seat.pk }}">跳过理由</label>
+      <input id="skip-reason-{{ skip_seat.pk }}" name="reason" required maxlength="240">
+      <p class="field-help">仅跳过这一轮空位，保留原候补顺序。</p>
+    </div>
+    <div><button class="button button-secondary" type="submit">确认本轮跳过</button></div>
+  </form>
+</details>
