@@ -18,6 +18,11 @@
 python manage.py test events.test_onsite_views.OnsiteViewTests.test_ac07_through_staff_views_and_released_person_export events.test_attendance_report --noinput -v 2
 ```
 
+## 11 月 30 日集成复验
+
+- #5 和 #7 合入后，现场分支接入 `main` 的 `380179c`。合并迁移 `events.0004_merge_0002_personal_credential_0003_presence_request` 并接好报名与现场入口。本地 SQLite 67 项通过，5 项行锁测试跳过。MySQL 的迁移和并发结果见 [PR #6 的 Checks](https://github.com/w2ncf666/campus-event-manager/pull/6/checks)。
+- 另在本地用 `4edcd38` 的现场代码和 #8 的 `100695c` 联合预演，保留候补与现场路由。SQLite 75 项通过、5 项行锁测试跳过。用模拟场次从 HTTP 页面发邀请，参与者用本人凭证接受后可在签到页看到。另一条邀请到期后，签到岗开场补位并签到，14:30 起按规则释位。16:00 财务导出的 Excel 保留先释位、再入场的历史，同一人仍只有一行。该结果来自两条 PR 的本地组合，正式合并后应对合入版本复验。
+
 ## NFR-02 真机计时
 
 目前待测。按 [PRD 移动端验收](../_bmad-output/planning-artifacts/PRD.md) 使用同一测试部署、实体手机、浏览器和 Wi-Fi。脚本创建独立测试活动，包含 70 条正式报名、20 条现场候补和 10 条释位历史，分配给已有的测试签到账号。
