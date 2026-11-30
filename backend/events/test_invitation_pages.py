@@ -1,3 +1,4 @@
+from io import BytesIO
 from unittest.mock import patch
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -5,8 +6,9 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from openpyxl import load_workbook
 
-from .models import ActivityStaff, Invitation, Registration, VacancySkip
+from .models import ActivityStaff, Attendance, Invitation, Registration, VacancySkip
 from .seats import active_holds, available_seats, seat_assignments
 from .test_invitations import InvitationFixture, event_time
 
@@ -230,3 +232,55 @@ class InvitationPageTests(InvitationFixture, TestCase):
             set(Registration.objects.values_list("status", flat=True)),
             {Registration.Status.ONSITE_ONLY},
         )
+
+    def test_invitation_page_handoff_to_onsite_and_excel(self):
+        def onsite_url(name, *ids):
+            return reverse(f"onsite:{name}", args=(self.activity.pk, *ids))
+
+        checker, finance = Client(), Client()
+        for client, role in (
+            (checker, ActivityStaff.Role.CHECK_IN), (finance, ActivityStaff.Role.FINANCE)
+        ):
+            staff_user = get_user_model().objects.create_user(username=f"handoff-{role}")
+            ActivityStaff.objects.create(activity=self.activity, user=staff_user, role=role)
+            client.force_login(staff_user)
+        student = self.student(self.a)
+
+        with patch("django.utils.timezone.now", return_value=event_time(11, 50)):
+            first_invite = self.offer(self.first_seat)
+            unanswered = self.offer(self.second_seat).context["invitation"]
+        with patch("django.utils.timezone.now", return_value=event_time(13, 29, 59)):
+            self.assertContains(self.reply(student, first_invite), "已接受邀请")
+            self.assertContains(checker.get(onsite_url("roster")), self.a.name)
+            self.first_seat.refresh_from_db()
+            self.assertEqual(self.first_seat.occupant_id, self.a.pk)
+            self.assertFalse(available_seats(self.activity.pk).exists())
+        with patch("django.utils.timezone.now", return_value=event_time(13, 30)):
+            self.assertEqual(list(available_seats(self.activity.pk)), [self.second_seat])
+            self.assertFalse(Attendance.objects.exists())
+        with patch("django.utils.timezone.now", return_value=event_time(14, 0)):
+            roster = onsite_url("roster")
+            self.assertRedirects(checker.post(onsite_url("sign_in", self.a.pk)), roster)
+            self.assertRedirects(checker.post(onsite_url("arrival"), {
+                "student_number": self.b.student_number, "name": self.b.name, "request_id": uuid4(),
+            }), roster)
+            self.assertContains(checker.get(roster), "现场候补")
+            self.assertRedirects(checker.post(onsite_url("admit", self.b.pk)), roster)
+            self.assertEqual(Attendance.objects.get(participant=self.b).seat_id, self.second_seat.pk)
+        unanswered.refresh_from_db()
+        self.assertEqual(unanswered.status, Invitation.Status.EXPIRED)
+
+        with patch("django.utils.timezone.now", return_value=event_time(16, 0)):
+            exported = finance.get(onsite_url("export"))
+        self.assertEqual(exported.status_code, 200)
+        workbook = load_workbook(BytesIO(exported.content), read_only=True)
+        try:
+            header, *rows = workbook["出席明细"].values
+        finally:
+            workbook.close()
+        self.assertEqual(len(rows), 2)
+        attendance_rows = [dict(zip(header, values)) for values in rows]
+        details = {row["学号"]: row for row in attendance_rows}
+        self.assertEqual(details[self.a.student_number]["最终入场方式"], "线上正式")
+        self.assertEqual(details[self.b.student_number]["最终入场方式"], "现场候补")
+        self.assertTrue(all(item["最终出席"] == "出席" for item in details.values()))
