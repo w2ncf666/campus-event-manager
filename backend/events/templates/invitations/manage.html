@@ -1,0 +1,84 @@
+{% extends "events/base.html" %}
+{% block title %}{{ activity.title }} · 候补管理{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'organizer_activities' %}">我负责的活动</a>
+<div class="page-head">
+  <div>
+    <h1>{{ activity.title }} · 候补管理</h1>
+    <p class="lead">停发 {{ activity.invitation_stops_at|date:"m月d日 H:i" }} · 最晚确认 {{ activity.latest_confirmation_at|date:"m月d日 H:i" }}（北京时间）</p>
+  </div>
+</div>
+{% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="invitation-layout">
+  <section class="surface panel" aria-labelledby="available-heading">
+    <h2 id="available-heading">可分配空位</h2>
+    {% if not can_issue %}
+      <p class="section-note">已到停发时间。已发出的邀请可在原截止时间前确认。</p>
+    {% elif vacancies %}
+      <form class="invitation-actions" method="get">
+        <div class="field">
+          <label for="vacancy-choice">选择空位</label>
+          <select name="seat" id="vacancy-choice">
+            {% for vacancy in vacancies %}
+              <option value="{{ vacancy.pk }}"{% if vacancy.pk == seat.pk %} selected{% endif %}>{{ vacancy.number }} 号席</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="button button-secondary" type="submit">查看候补</button>
+      </form>
+      {% if candidate %}
+        <div class="invitation-candidate">
+          <p class="row-title">{{ candidate.participant.name }}</p>
+          <p class="section-note">学号 {{ candidate.participant.student_number }} · 报名序号 {{ candidate.queue_sequence }}</p>
+          <form class="invitation-actions" method="post" action="{% url 'invitations:issue' activity.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="seat_id" value="{{ seat.pk }}">
+            <input type="hidden" name="vacancy_round" value="{{ seat.vacancy_round }}">
+            <input type="hidden" name="expected_registration_id" value="{{ candidate.pk }}">
+            <input type="hidden" name="request_id" value="{{ issue_request_id }}">
+            <button class="button button-primary" type="submit">发邀请并留位</button>
+          </form>
+          {% include "invitations/skip_form.html" with skip_seat=seat skip_participant_id=candidate.participant_id %}
+        </div>
+      {% else %}
+        <p class="section-note">该空位当前没有可邀请的候补。</p>
+      {% endif %}
+    {% else %}
+      <p class="section-note">当前没有可分配的空位。</p>
+    {% endif %}
+  </section>
+
+  <section class="surface panel" aria-labelledby="holds-heading">
+    <h2 id="holds-heading">待确认邀请（{{ holds|length }}）</h2>
+    <ul class="rows invitation-holds">
+    {% for hold, request_id in holds %}
+      <li class="invitation-hold">
+        <p class="row-title">{{ hold.registration.participant.name }} · {{ hold.seat.number }} 号席</p>
+        <p class="section-note">{{ hold.expires_at|date:"m月d日 H:i:s" }} 到期</p>
+        {% if can_issue %}
+          <details class="invitation-option">
+            <summary>重发凭证</summary>
+            <form class="fields" method="post" action="{% url 'invitations:reissue' activity.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="invitation_id" value="{{ hold.pk }}">
+              <input type="hidden" name="request_id" value="{{ request_id }}">
+              <div class="field">
+                <label for="reissue-reason-{{ hold.pk }}">重发理由</label>
+                <input id="reissue-reason-{{ hold.pk }}" name="reason" required maxlength="240">
+              </div>
+              <div><button class="button button-secondary" type="submit">确认重发</button></div>
+            </form>
+          </details>
+        {% endif %}
+        {% if can_skip %}
+          {% include "invitations/skip_form.html" with skip_seat=hold.seat skip_participant_id=hold.registration.participant_id %}
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="section-note">当前没有有效留位。</li>
+    {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "events/base.html" %}
+{% block title %}候补邀请凭证{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'invitations:manage' activity.pk %}">返回候补管理</a>
+<section class="surface panel invitation-receipt">
+  <h1>候补邀请{% if reissued %}已换发{% else %}已发出{% endif %}</h1>
+  <p class="lead">{{ invitation.registration.participant.name }} · {{ invitation.seat.number }} 号席 · {{ invitation.expires_at|date:"m月d日 H:i:s" }} 到期</p>
+  <p class="section-note">请分别私发链接和六位确认码。凭证只在本页显示。</p>
+  <div class="fields">
+    <div class="field">
+      <label for="invite-url">邀请链接</label>
+      <input id="invite-url" type="text" readonly value="{{ invitation_link }}">
+    </div>
+    <div class="field">
+      <label for="invite-code">六位确认码</label>
+      <input id="invite-code" type="text" readonly value="{{ code }}">
+    </div>
+  </div>
+</section>
+{% endblock %}

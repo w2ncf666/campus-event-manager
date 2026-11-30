@@ -111,27 +111,13 @@ $env:DATABASE_ENGINE = 'sqlite'
 
 上述接口由服务端调用。参与者 ID 来自已核验的本人会话，工作人员 ID 来自已登录账号。首次发出的邀请失效时点由活动配置决定，重发保留原时点和冷却状态。
 
-### 候补页面读取本人会话
+### 候补页面
 
-在 Django 视图中调用 `events.identity.require_participant_session(request, activity_id=activity_id)`。参数 `activity_id` 是本次访问的活动，返回值的 `activity_id` 和 `participant_id` 均来自服务端核验的会话。页面路径指定参与对象时，可同时传入 `participant_id=目标ID` 做范围校验。缺少会话、凭证已换发或范围不匹配时会抛出 `PermissionDenied`，由 Django 返回 `403`。
+活动负责人从 `/activities/` 打开已发布活动的「候补管理」。选择空位，核对该空位的下一位候补，然后发邀请并留位。待确认列表支持填写理由后重发，或者只在该空位的本轮跳过。发出与重发的结果页各展示一次邀请链接和六位确认码，请分别私发。
 
-接受或拒绝邀请时，先校验会话，再在现有活动事务中锁定活动、重新核验会话。换发与邀请响应使用同一把活动锁。邀请标识和确认码仍从该邀请的表单取得。
+学生打开邀请链接，使用本场最新个人凭证进入，再用六位码接受或拒绝。已有有效本人会话时可以直接输入确认码。邀请标识在链接的片段中，由页面写入 POST 表单。浏览器禁用脚本时可把完整邀请链接粘贴到表单。确认前在活动锁内重新核验本人会话，换发个人凭证后旧会话无法接受邀请。
 
-```python
-from django.db import transaction
-
-from events.identity import require_participant_session
-from events.invitations import respond_invitation
-from events.seats import lock_activity
-
-student = require_participant_session(request, activity_id=activity_id)
-with transaction.atomic():
-    lock_activity(student.activity_id)
-    student = require_participant_session(request, activity_id=activity_id, reload_session=True)
-    result = respond_invitation(student.activity_id, student.participant_id, invite_token, code)
-```
-
-示例是接受邀请，拒绝时向 `respond_invitation` 传 `accept=False`。入场凭证只用于在学生入口建立会话。候补表单提交本次操作所需的邀请标识和确认码，由后端从会话读取本人身份。
+在 `backend` 目录运行 `python manage.py test events.test_invitation_pages --noinput`，复验发出与重复提交、本轮跳过、重发继承截止和冷却、会话权限，以及接受、拒绝和到期后的席位状态。
 
 ## 联调用例
 

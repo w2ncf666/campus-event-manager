@@ -1,7 +1,7 @@
 ---
 story: "2.1"
 key: 2-1-issue-invitation-and-hold-seat
-status: draft
+status: review
 ---
 
 # 故事 2.1 按序发邀请并留位

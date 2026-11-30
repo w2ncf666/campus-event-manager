@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-24-2026 10:40
-last_updated: 11-28-2026 14:52
+last_updated: 11-30-2026 14:18
 project: campus-event-manager
 project_key: NOKEY
 tracking_system: file-system
@@ -43,11 +43,11 @@ development_status:
   epic-1-retrospective: optional
 
   epic-2: in-progress
-  2-1-issue-invitation-and-hold-seat: in-progress
-  2-2-respond-and-update-roster: in-progress
-  2-3-expire-invitation-and-free-hold: in-progress
-  2-4-skip-one-vacancy-round: in-progress
-  2-5-reissue-invitation: in-progress
+  2-1-issue-invitation-and-hold-seat: review
+  2-2-respond-and-update-roster: review
+  2-3-expire-invitation-and-free-hold: review
+  2-4-skip-one-vacancy-round: review
+  2-5-reissue-invitation: review
   epic-2-retrospective: optional
 
   epic-3: backlog

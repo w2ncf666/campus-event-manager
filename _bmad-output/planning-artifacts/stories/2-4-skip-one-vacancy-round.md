@@ -1,7 +1,7 @@
 ---
 story: "2.4"
 key: 2-4-skip-one-vacancy-round
-status: draft
+status: review
 ---
 
 # 故事 2.4 按空位轮次跳过

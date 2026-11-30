@@ -48,7 +48,7 @@ def organizer_activities(request):
     return render(request, "events/organizer_activities.html", {"activities": activities})
 
 
-def _require_organizer(user_id, activity_id):
+def require_organizer(user_id, activity_id):
     if not _organizer_roles(user_id).filter(activity_id=activity_id).exists():
         raise PermissionDenied("仅本场活动负责人可以执行此操作。")
 
@@ -58,14 +58,14 @@ def _lock_organizer_activity(user_id, activity_id):
         activity = lock_activity(activity_id)
     except Activity.DoesNotExist as error:
         raise Http404 from error
-    _require_organizer(user_id, activity_id)
+    require_organizer(user_id, activity_id)
     return activity
 
 
 @login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def activity_publishing(request, activity_id):
-    _require_organizer(request.user.pk, activity_id)
+    require_organizer(request.user.pk, activity_id)
     if request.method == "POST":
         with transaction.atomic():
             activity = _lock_organizer_activity(request.user.pk, activity_id)
@@ -111,7 +111,7 @@ class _CredentialReceipt:
 @require_http_methods(["GET", "HEAD", "POST"])
 @sensitive_variables("token")
 def participant_credentials(request, activity_id):
-    _require_organizer(request.user.pk, activity_id)
+    require_organizer(request.user.pk, activity_id)
     activity = get_object_or_404(Activity, pk=activity_id)
     student_entry_url = request.build_absolute_uri(reverse("participant_entry", args=[activity_id]))
     context = {"activity": activity, "student_entry_url": student_entry_url}

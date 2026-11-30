@@ -11,6 +11,11 @@
       {% if waitlist_position %}<p class="waitlist-position">候补位置：第 {{ waitlist_position }} 位</p>{% endif %}
       <p class="student-identity">{{ participant.name }}（{{ participant.student_number }}）</p>
       {% if registration_error %}<p class="notice notice-error" role="alert">{{ registration_error }}</p>{% endif %}
+      {% if status == '待确认' %}
+        <div class="student-registration-action">
+          <a class="button button-primary" href="{% url 'invitations:respond' participant.activity_id %}">处理候补邀请</a>
+        </div>
+      {% endif %}
       {% if signup_form %}
         <form class="student-registration-action" method="post" action="{% url 'participant_signup' participant.activity_id participant.pk %}">
           {% csrf_token %}
