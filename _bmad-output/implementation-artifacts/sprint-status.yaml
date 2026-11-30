@@ -50,9 +50,9 @@ development_status:
   2-5-reissue-invitation: in-progress
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-check-in-and-late-notes: backlog
-  3-2-on-site-admission: backlog
-  3-3-release-and-absence: backlog
-  3-4-counts-and-excel-export: backlog
+  epic-3: in-progress
+  3-1-check-in-and-late-notes: review
+  3-2-on-site-admission: review
+  3-3-release-and-absence: review
+  3-4-counts-and-excel-export: review
   epic-3-retrospective: optional

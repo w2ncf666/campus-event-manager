@@ -1,4 +1,4 @@
-# Django 公共数据与候补服务
+# Django 公共数据、候补与现场服务
 
 采用 Python 3.14.10、Django 5.2.19、MySQL 8.4.13/InnoDB 和 mysqlclient 2.2.8。
 
@@ -132,6 +132,20 @@ with transaction.atomic():
 ```
 
 示例是接受邀请，拒绝时向 `respond_invitation` 传 `accept=False`。入场凭证只用于在学生入口建立会话。候补表单提交本次操作所需的邀请标识和确认码，由后端从会话读取本人身份。
+
+## 现场签到与财务入口
+
+在 `backend` 运行 `python manage.py runserver`，打开 `http://127.0.0.1:8000/onsite/`。用 Django 账号登录后可打开被分配岗位的活动。已有活动、名单和岗位可直接复用。独立验证时在测试库使用模拟活动与人员数据，通过 `ActivityStaff` 给对应账号分配 `check_in` 或 `finance` 岗位。
+
+- 签到岗可刷新正式名单、给已到场的正式成员签到、确认晚到留言，并在活动配置的释位时点后手动释放符合条件的席位。当前席位、现场队列和释位记录只显示掩码学号。现场登记时按完整学号和姓名核验，再按队列补位。补位与签到使用同一事务。
+- 财务在活动结束后可查看出席汇总并下载 `.xlsx`。网页和文件按同一数据口径统计，每人一行，保留原报名、实际入场、释位和阶段缺席记录。
+- `events.0002_record_onsite_departure` 增加现场离场事件。`events.0003_presence_request` 为到场与离场记录请求 UUID，状态修改和去重记录同一事务提交。旧请求重试沿用原 UUID，重新到场从刷新的名单提交新请求。已有活动与名单可直接执行增量迁移。
+
+运行 `python manage.py test events.test_onsite_views --noinput` 可重放 AC-07，从 `13:29:59` 接受邀请，到 `14:00` 补位、`14:30` 人工释位，再到 `16:00` 财务导出。测试使用模拟数据及时间，包含真实 HTTP 登录、CSRF、岗位授权和 Excel 回读。真实手机与 Wi-Fi 的 NFR-02 测试需在组内部署环境记录 10 次实际计时。
+
+2026-11-24 用 Python 3.12.2、Django 5.2.19 和 MySQL 8.4.13/InnoDB 验证空库迁移、无待迁移项及全部 38 项自动化测试通过，含两个独立连接争现场最后一席的用例。SQLite 上 34 项通过，4 项行锁用例跳过。
+
+[AC-07、Excel 复验结果及 NFR-02 手机测速说明](../docs/onsite-validation.md)
 
 ## 联调用例
 
