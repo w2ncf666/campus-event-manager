@@ -27,9 +27,9 @@ $env:DATABASE_ENGINE = 'sqlite'
 | `wjwu985-hue` | 活动发布、学生凭证、报名、退出重报、复盘整理。[PR #7](https://github.com/w2ncf666/campus-event-manager/pull/7) |
 | `Wahahaqingchunbao` | 需求调研、签到、人工释位、现场补位、Excel 导出及手机测速。[PR #6](https://github.com/w2ncf666/campus-event-manager/pull/6) · [PR #9](https://github.com/w2ncf666/campus-event-manager/pull/9) |
 
-- `w2ncf666` 使用 OpenAI Codex 辅助规划文档、代码、测试和评审。实验 A 使用 Codex CLI 0.171.0-alpha.13.2，两组模型均为 `gpt-6.2-sol`，推理设置为 `medium`。
+- `w2ncf666` 使用 OpenAI Codex 辅助需求和架构文档整理、公共数据表与迁移、候补邀请服务与页面开发，也用于代码评审、主分支联调验证、实验 A 和演示材料整理。实验 A 使用 Codex CLI 0.171.0-alpha.13.2，两组模型均为 `gpt-6.2-sol`，推理设置为 `medium`。
 - `Wahahaqingchunbao` 使用 OpenAI Codex（`gpt-6.2-sol`），用于需求整理、现场模块开发、测试、评审和测速记录。
-- `wjwu985-hue` 的 AI 工具及模型版本待本人确认。
+- `wjwu985-hue` 使用 OpenAI Codex（`gpt-6.2-sol`）辅助活动发布、个人凭证、学生报名与退出重报的开发，也用于页面优化、测试复核和复盘整理。
 
 项目按 BMAD-Method 6.12.4（Core + BMM）组织规划与开发。组员核对 PRD 与 ADR、按 PR 复核模块交接，并记录实际决策与理由。 [BMAD 安装说明](docs/bmad-guide.md) · [人机决策日志](decision-log.md)
 
