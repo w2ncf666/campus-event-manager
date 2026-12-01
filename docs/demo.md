@@ -1,6 +1,6 @@
 # 主分支演示与验收证据
 
-2026-12-01 使用主分支 `ef3cb58` 在本机启动 Django，并用独立 SQLite 演示库准备四场活动。Chrome 自动操作实际页面，在活动负责人、学生、签到岗和财务的独立会话间切换。活动排程用于覆盖报名、开场、释位和结束后的阶段，业务判断使用本机当前时间。录屏时长 10:01，画面附中文字幕，视频无音轨。 [录制对应主分支提交](https://github.com/w2ncf666/campus-event-manager/commit/ef3cb580801c2c64d4c0f530b726ba9acd97d395)
+2026-12-01 使用主分支 `ef3cb58` 在本机启动 Django，并用独立 SQLite 演示库准备四场活动。Chrome 自动操作实际页面，在活动负责人、学生、签到岗和财务的独立会话间切换。活动排程用于覆盖报名、开场、释位和结束后的阶段，业务判断使用本机当前时间。录屏时长 10:01。中文字幕说明操作，以及留位、共用席位、晚到保护和导出留痕的取舍。视频无音轨。 [录制对应主分支提交](https://github.com/w2ncf666/campus-event-manager/commit/ef3cb580801c2c64d4c0f530b726ba9acd97d395)
 
 - [实际操作演示录屏](demo-evidence/campus-event-demo-10min.mp4)
 - [浏览器走查记录](demo-evidence/run-result.txt) · [录制时实际下载的 Excel](demo-evidence/simulation-attendance.xlsx)
@@ -23,11 +23,20 @@ $env:DATABASE_ENGINE = 'sqlite'
 .\.venv\Scripts\python.exe backend/manage.py test events.test_onsite_views.OnsiteViewTests.test_ac07_through_staff_views_and_released_person_export events.test_attendance_report events.test_invitation_pages --noinput
 ```
 
-- 在 `addd4bc` 上重新安装依赖、执行空库迁移、检查是否还有待执行的迁移，并用 `runserver` 实际访问负责人和现场入口。SQLite 套件共 81 项，76 项通过，5 项 MySQL 行锁用例跳过。该提交的后端代码与 `173e1cb` 相同。 [该轮验证对应提交](https://github.com/w2ncf666/campus-event-manager/commit/addd4bc02fcd335de80e55b4eb0dfce99cfa7c58)
-- `173e1cb` 的 GitHub Actions 使用 MySQL 8.4.13，空库迁移后 81 项全通过，含最后一席竞争用例。 [MySQL CI 日志](https://github.com/w2ncf666/campus-event-manager/actions/runs/46443199987/job/141933492558)
-- 真机使用 iPhone 15、Safari 和同一个 Wi-Fi。现场记录连续 10 次从点击到签到按钮入画，范围 0.83–1.30 秒，全部在 2.0 秒内。原录屏未记录测试部署提交号，结果对应录屏中的局域网部署。 [十次原始计时](onsite-validation.md#2026-年-11-月-30-日录屏实测)
+## 提交前复核
+
+- 2026-12-01 从 `5caa23b` 的全新工作区按 README 创建虚拟环境并安装依赖，空库迁移和 Django 检查均通过。在 `127.0.0.1:8000` 启动后，Chrome 实际走完四个角色的流程及 Excel 下载回读。SQLite 共 81 项测试，76 项通过，5 项 MySQL 行锁用例跳过。 [复核提交](https://github.com/w2ncf666/campus-event-manager/commit/5caa23bc609e657dedb1ec502af679c7f6510183) · [README 启动步骤](../README.md#启动与验证)
+- NFR-01 的 MySQL 8.4.13/InnoDB 证据来自 `173e1cb`。空库迁移后 81 项全通过，含两个独立连接争最后一席及重放。复核版本使用同一后端源码。 [MySQL CI 日志](https://github.com/w2ncf666/campus-event-manager/actions/runs/46443199987/job/141933492558)
+- NFR-02 用 iPhone 15、Safari 和同一个 Wi-Fi 测了 100 人的模拟名单。10 次耗时为 0.83–1.30 秒，全部在 2.0 秒内。结果对应录屏中的局域网部署，版本证据待补。 [十次原始计时](onsite-validation.md#2026-年-11-月-30-日录屏实测)
+
+| 抽查需求 | 架构决策 | 故事 | 测试证据 |
+| --- | --- | --- | --- |
+| [FR-02 限额报名](../_bmad-output/planning-artifacts/PRD.md#活动与报名) | [ADR-004 活动事务](../_bmad-output/planning-artifacts/architecture.md#架构决策记录) | [1.3 限额报名](../_bmad-output/planning-artifacts/stories/1-3-limited-signup.md) | [AC-01 末席竞争与重放](../backend/events/test_shared_roster.py#L173) |
+| [FR-05 接受邀请后更新名单](../_bmad-output/planning-artifacts/PRD.md#候补与邀请) | [ADR-003 共用名单](../_bmad-output/planning-artifacts/architecture.md#架构决策记录) | [2.2 确认与更新名单](../_bmad-output/planning-artifacts/stories/2-2-respond-and-update-roster.md) | [AC-07 确认、刷新和现场交接](../backend/events/test_onsite_views.py#L54) |
 
 ## 故事验收状态
+
+[冲刺表](../_bmad-output/implementation-artifacts/sprint-status.yaml)共有 13 个故事，12 个为 `done`。3.1 的功能用例和真机计时已通过，等测速部署版本补齐后关闭评审。
 
 | 故事 | 验收依据 | 当前状态 |
 | --- | --- | --- |
