@@ -1,7 +1,7 @@
 ---
 story: "2.5"
 key: 2-5-reissue-invitation
-status: review
+status: done
 ---
 
 # 故事 2.5 作废重发与冷却继承

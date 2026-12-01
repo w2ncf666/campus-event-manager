@@ -1,7 +1,7 @@
 ---
 story: "1.2"
 key: 1-2-activity-publishing-and-roster-identity
-status: review
+status: done
 ---
 
 # 故事 1.2 活动发布与本人身份

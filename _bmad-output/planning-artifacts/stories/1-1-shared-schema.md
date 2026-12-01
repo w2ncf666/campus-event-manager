@@ -1,7 +1,7 @@
 ---
 story: "1.1"
 key: 1-1-shared-schema
-status: review
+status: done
 ---
 
 # 故事 1.1 公共模型与迁移

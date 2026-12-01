@@ -4,10 +4,10 @@
 
 ## 启动与验证
 
-项目使用 Python 3.14.10、Django 5.2.19、MySQL 8.4.13/InnoDB、mysqlclient 2.2.8 和 Django 模板。以下 PowerShell 命令从仓库根目录运行，使用本地 SQLite 做演示。
+项目使用 Python 3.14.10、Django 5.2.19、MySQL 8.4.13/InnoDB、mysqlclient 2.2.8 和 Django 模板。先在 PowerShell 中用 `python --version` 确认当前解释器是 Python 3.14，再从仓库根目录启动 SQLite 演示。
 
 ```powershell
-py -3.14 -m venv .venv
+python -m venv .venv
 $env:DATABASE_ENGINE = 'sqlite'
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend/manage.py migrate --noinput
@@ -16,6 +16,8 @@ $env:DATABASE_ENGINE = 'sqlite'
 ```
 
 启动前可参照[模拟活动和岗位初始化](backend/README.md#本地演示活动发布)准备演示数据。负责人从 `http://127.0.0.1:8000/activities/` 进入，签到和财务从 `http://127.0.0.1:8000/onsite/` 进入。学生使用负责人私发的本场链接和凭证。
+
+如果 Python 3.14 通过 Windows 启动器或便携安装使用，创建虚拟环境时可运行 `py -3.14 -m venv .venv`，或把第一条命令中的 `python` 换成 Python 3.14 可执行文件的绝对路径。
 
 另开终端运行 `.\.venv\Scripts\python.exe backend/manage.py test events --noinput`。复验事务并发时，按[后端指南](backend/README.md#迁移与测试)配置 MySQL 连接和测试库。SQLite 会跳过依赖 MySQL 行锁的用例。主分支合入 `173e1cb` 时，MySQL CI 完成空库迁移并通过 81 项测试。 [GitHub Actions 记录](https://github.com/w2ncf666/campus-event-manager/actions/runs/46443199987/job/141933492558)
 
