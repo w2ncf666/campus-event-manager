@@ -1,0 +1,440 @@
+diff --git a/backend/config/urls.py b/backend/config/urls.py
+index e07b164..d144e41 100644
+--- a/backend/config/urls.py
++++ b/backend/config/urls.py
+@@ -1,6 +1,7 @@
+ from django.contrib.auth.views import LoginView
+ from django.urls import path
+
++from events.invitation_views import organizer_invitations
+ from events.views import (
+     activity_publishing,
+     organizer_activities,
+@@ -18,6 +19,7 @@ urlpatterns = [
+     path("activities/", organizer_activities, name="organizer_activities"),
+     path("activities/<int:activity_id>/publish/", activity_publishing, name="activity_publishing"),
+     path("activities/<int:activity_id>/credentials/", participant_credentials, name="participant_credentials"),
++    path("activities/<int:activity_id>/invitations/", organizer_invitations, name="organizer_invitations"),
+     path("activities/<int:activity_id>/student/enter/", participant_entry, name="participant_entry"),
+     path("activities/<int:activity_id>/student/<int:participant_id>/", participant_self, name="participant_self"),
+     path(
+diff --git a/backend/events/invitation_views.py b/backend/events/invitation_views.py
+new file mode 100644
+index 0000000..b41a2f9
+--- /dev/null
++++ b/backend/events/invitation_views.py
+@@ -0,0 +1,92 @@
++from uuid import uuid4
++
++from django import forms
++from django.contrib.auth.decorators import login_required
++from django.core.paginator import Paginator
++from django.shortcuts import get_object_or_404, render
++from django.utils import timezone
++from django.views.decorators.cache import never_cache
++from django.views.decorators.debug import sensitive_variables
++from django.views.decorators.http import require_http_methods
++
++from .invitations import InvitationError, issue_invitation, next_candidate
++from .models import Activity, Invitation
++from .seats import available_seats
++from .views import _require_organizer
++
++
++class IssueInvitationForm(forms.Form):
++    seat_id = forms.IntegerField(min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
++    expected_registration_id = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
++    expected_vacancy_round = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
++    request_id = forms.UUIDField(widget=forms.HiddenInput)
++
++
++def _render_vacancies(request, activity, *, error=None, status=200):
++    now = timezone.now()
++    issuing_stopped = now >= activity.invitation_stops_at
++    page_obj = Paginator(available_seats(activity.pk, at=now), 20).get_page(request.GET.get("page"))
++    vacancies = []
++    for seat in page_obj:
++        candidate = None
++        form = None
++        if not issuing_stopped:
++            candidate = next_candidate(activity.pk, seat.pk, organizer_id=request.user.pk)
++            if candidate is not None:
++                form = IssueInvitationForm(initial={
++                    "seat_id": seat.pk,
++                    "expected_registration_id": candidate.pk,
++                    "expected_vacancy_round": seat.vacancy_round,
++                    "request_id": uuid4(),
++                })
++        vacancies.append({"seat": seat, "candidate": candidate, "form": form})
++
++    return render(request, "events/organizer_invitations.html", {
++        "activity": activity,
++        "issuing_stopped": issuing_stopped,
++        "page_obj": page_obj,
++        "vacancies": vacancies,
++        "error": error,
++    }, status=status)
++
++
++@never_cache
++@login_required
++@require_http_methods(["GET", "HEAD", "POST"])
++@sensitive_variables("issued", "response_url", "context")
++def organizer_invitations(request, activity_id):
++    organizer_id = request.user.pk
++    _require_organizer(organizer_id, activity_id)
++    activity = get_object_or_404(Activity, pk=activity_id)
++    if request.method != "POST":
++        return _render_vacancies(request, activity)
++
++    form = IssueInvitationForm(request.POST)
++    if not form.is_valid():
++        return _render_vacancies(
++            request, activity, error="提交无效，请重新核对席位和候补人。", status=400,
++        )
++
++    response_url = request.build_absolute_uri(f"/invitations/activities/{activity.pk}/respond/")
++    try:
++        issued = issue_invitation(activity.pk, organizer_id=organizer_id, **form.cleaned_data)
++    except InvitationError:
++        _require_organizer(organizer_id, activity_id)
++        activity = get_object_or_404(Activity, pk=activity_id)
++        return _render_vacancies(
++            request, activity,
++            error="本次提交未发出新邀请，请查看当前席位和候补人。",
++            status=409,
++        )
++
++    invitation = Invitation.objects.select_related("seat", "registration__participant").get(
++        pk=issued.invitation_id, seat__activity_id=activity.pk,
++    )
++    context = {
++        "activity": activity,
++        "invitation": invitation,
++        "response_url": f"{response_url}#invite={issued.token}",
++        "confirmation_code": issued.code,
++        "return_page": request.GET.get("page"),
++    }
++    return render(request, "events/organizer_invitations.html", context)
+diff --git a/backend/events/templates/events/organizer_activities.html b/backend/events/templates/events/organizer_activities.html
+index 9701947..15b7aee 100644
+--- a/backend/events/templates/events/organizer_activities.html
++++ b/backend/events/templates/events/organizer_activities.html
+@@ -12,6 +12,7 @@
+         <div class="row-actions">
+           <a class="button button-secondary" href="{% url 'activity_publishing' activity.pk %}" aria-label="活动发布 · {{ activity.title }}">活动发布</a>
+           <a class="button button-secondary" href="{% url 'participant_credentials' activity.pk %}" aria-label="个人凭证 · {{ activity.title }}">个人凭证</a>
++          <a class="button button-secondary" href="{% url 'organizer_invitations' activity.pk %}" aria-label="候补邀请 · {{ activity.title }}">候补邀请</a>
+         </div>
+       </li>
+     {% empty %}
+diff --git a/backend/events/templates/events/organizer_invitations.html b/backend/events/templates/events/organizer_invitations.html
+new file mode 100644
+index 0000000..ea05f5e
+--- /dev/null
++++ b/backend/events/templates/events/organizer_invitations.html
+@@ -0,0 +1,77 @@
++{% extends 'events/base.html' %}
++{% load tz %}
++{% block title %}候补邀请{% endblock %}
++
++{% block content %}
++  {% url 'organizer_invitations' activity.pk as invitations_url %}
++  <a class="back-link" href="{% url 'organizer_activities' %}"><span aria-hidden="true">←</span> 我负责的活动</a>
++  <div class="page-head">
++    <div>
++      <h1>候补邀请</h1>
++      <p class="lead">{{ activity.title }}</p>
++    </div>
++  </div>
++
++  {% timezone 'Asia/Shanghai' %}
++    {% if invitation %}
++      <section class="surface panel credential-result" aria-labelledby="invitation-issued">
++        <h2 id="invitation-issued">邀请已发出，席位已保留</h2>
++        <p>第 {{ invitation.seat.number }} 席已为 {{ invitation.registration.participant.name }}（{{ invitation.registration.participant.student_number }}）保留至 {{ invitation.expires_at|date:'Y-m-d H:i:s' }}（上海时间）。</p>
++        <p>请现在复制邀请链接和确认码，分别私发给这位候补。</p>
++        <label for="invitation-link">邀请链接</label>
++        <textarea id="invitation-link" class="token-box" rows="2" readonly>{{ response_url }}</textarea>
++        <label for="invitation-code">六位确认码</label>
++        <input id="invitation-code" class="token-box" type="text" value="{{ confirmation_code }}" readonly>
++        <a class="button button-secondary" href="{{ invitations_url }}{% if return_page %}?page={{ return_page|urlencode:'' }}{% endif %}">返回本场可用席位</a>
++      </section>
++    {% else %}
++      {% if error %}
++        <div class="notice notice-error" role="alert">{{ error }}</div>
++      {% endif %}
++      <section class="surface roster" aria-labelledby="available-seats">
++        <h2 id="available-seats">可用席位（{{ page_obj.paginator.count }}）</h2>
++        {% if issuing_stopped %}
++          <p class="section-note">本场已于 {{ activity.invitation_stops_at|date:'Y-m-d H:i:s' }}（上海时间）停止发出邀请。</p>
++        {% elif vacancies %}
++          <p class="section-note">请核对席号和该席当前顺位的候补人。确认发出后，系统将为此人保留该席。</p>
++        {% endif %}
++        <ul class="rows">
++          {% for vacancy in vacancies %}
++            <li class="row-item">
++              {% if vacancy.form %}
++                <form class="credential-row" method="post" action="{{ invitations_url }}?page={{ page_obj.number }}">
++                  {% csrf_token %}
++                  {% for field in vacancy.form.hidden_fields %}{{ field.as_hidden }}{% endfor %}
++                  <div class="row-identity">
++                    <p class="row-title">第 {{ vacancy.seat.number }} 席</p>
++                    <p>{{ vacancy.candidate.participant.name }}（{{ vacancy.candidate.participant.student_number }}）</p>
++                    <p class="section-note">原候补序号 {{ vacancy.candidate.queue_sequence }}</p>
++                  </div>
++                  <button class="button button-primary" type="submit" aria-label="确认发邀请 · 第 {{ vacancy.seat.number }} 席 · {{ vacancy.candidate.participant.name }}">确认发邀请</button>
++                </form>
++              {% else %}
++                <div class="row-identity">
++                  <p class="row-title">第 {{ vacancy.seat.number }} 席</p>
++                  {% if not issuing_stopped %}<p class="section-note">此席暂无合格候补。</p>{% endif %}
++                </div>
++              {% endif %}
++            </li>
++          {% empty %}
++            <li class="empty-state">本场暂无可用席位。</li>
++          {% endfor %}
++        </ul>
++        {% if page_obj.paginator.num_pages > 1 %}
++          <nav class="row-actions" aria-label="可用席位分页">
++            {% if page_obj.has_previous %}
++              <a class="button button-secondary" href="?page={{ page_obj.previous_page_number }}">上一页</a>
++            {% endif %}
++            <span>第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span>
++            {% if page_obj.has_next %}
++              <a class="button button-secondary" href="?page={{ page_obj.next_page_number }}">下一页</a>
++            {% endif %}
++          </nav>
++        {% endif %}
++      </section>
++    {% endif %}
++  {% endtimezone %}
++{% endblock %}
+diff --git a/backend/events/test_invitation_views.py b/backend/events/test_invitation_views.py
+new file mode 100644
+index 0000000..4d374e5
+--- /dev/null
++++ b/backend/events/test_invitation_views.py
+@@ -0,0 +1,221 @@
++from hashlib import sha256
++from secrets import token_urlsafe
++from unittest.mock import patch
++from urllib.parse import urlsplit
++
++from django.contrib.auth import get_user_model
++from django.contrib.auth.hashers import check_password
++from django.test import Client, TestCase, override_settings
++from django.urls import reverse
++
++from .identity import credential_digest
++from .invitations import next_candidate, skip_candidate
++from .models import Activity, ActivityStaff, Invitation, PersonalCredential, Registration, Seat
++from .seats import available_seats
++from .test_invitations import InvitationFixture, event_time
++
++
++@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
++class OrganizerInvitationViewTests(InvitationFixture, TestCase):
++    def setUp(self):
++        super().setUp()
++        self.client.force_login(self.organizer)
++        self.url = reverse("organizer_invitations", args=[self.activity.pk])
++
++    def preview(self, seat):
++        response = self.client.get(self.url)
++        self.assertEqual(response.status_code, 200)
++        vacancy = next(row for row in response.context["vacancies"] if row["seat"].pk == seat.pk)
++        return vacancy["form"].initial
++
++    @patch("events.invitations.timezone.now", return_value=event_time(11, 50))
++    def test_issue_receipt_hold_and_student_status(self, now):
++        # 故事 2.1-1，FR-04、FR-11、AC-02。
++        self.assertContains(self.client.get(reverse("organizer_activities")), self.url)
++        submission = self.preview(self.first_seat)
++        self.assertEqual(submission["expected_registration_id"], self.a.current_registration_id)
++        with patch("events.invitations.secrets.randbelow", return_value=123):
++            response = self.client.post(self.url, submission)
++
++        self.assertContains(response, "邀请已发出，席位已保留")
++        self.assertContains(response, "2026-11-28 13:30:00")
++        self.assertIn("no-store", response["Cache-Control"])
++        invitation = Invitation.objects.get()
++        self.assertEqual(invitation.seat_id, self.first_seat.pk)
++        self.assertEqual(invitation.registration_id, self.a.current_registration_id)
++        self.assertEqual(invitation.status, Invitation.Status.PENDING)
++        self.assertEqual(invitation.expires_at, event_time(13, 30))
++        self.first_seat.refresh_from_db()
++        self.assertIsNone(self.first_seat.occupant_id)
++        self.assertEqual(list(available_seats(self.activity.pk)), [self.second_seat])
++        self.assertContains(response, response.context["response_url"])
++        self.assertContains(response, 'value="000123"')
++        link = urlsplit(response.context["response_url"])
++        self.assertEqual(link.path, f"/invitations/activities/{self.activity.pk}/respond/")
++        self.assertEqual(link.query, "")
++        self.assertRegex(link.fragment, r"^invite=[A-Za-z0-9_-]{43}$")
++        token = link.fragment.removeprefix("invite=")
++        self.assertEqual(invitation.token_digest, sha256(token.encode()).hexdigest())
++        self.assertTrue(check_password("000123", invitation.code_hash))
++
++        for method in (self.client.get, self.client.head):
++            roster = method(self.url)
++            self.assertEqual(roster.status_code, 200)
++            self.assertNotContains(roster, token)
++            self.assertNotContains(roster, 'value="000123"')
++        for moment in (event_time(11, 50), event_time(11, 51)):
++            now.return_value = moment
++            replay = self.client.post(self.url, submission)
++            self.assertNotContains(replay, token, status_code=409)
++            self.assertNotContains(replay, 'value="000123"', status_code=409)
++        self.assertEqual(Invitation.objects.count(), 1)
++
++        personal_token = token_urlsafe(32)
++        PersonalCredential.objects.create(
++            participant=self.a, token_digest=credential_digest(personal_token), issued_by=self.organizer,
++        )
++        student = Client()
++        entry = student.post(reverse("participant_entry", args=[self.activity.pk]), {
++            "credential": personal_token,
++        }, follow=True)
++        self.assertContains(entry, "待确认")
++        self.assertNotContains(student.get(self.url), token, status_code=302)
++
++    @patch("events.invitations.timezone.now", return_value=event_time(10, 30))
++    def test_issues_in_queue_order_and_rejects_replay_after_expiry(self, now):
++        # 故事 2.1-2，FR-04、AC-05。
++        self.activity.invitation_minutes = 10
++        self.activity.save(update_fields=("invitation_minutes",))
++        first = self.preview(self.first_seat)
++        self.assertEqual(self.client.post(self.url, first).status_code, 200)
++        second = self.preview(self.second_seat)
++        self.assertEqual(second["expected_registration_id"], self.b.current_registration_id)
++        self.assertEqual(self.client.post(self.url, second).status_code, 200)
++        self.assertEqual(self.client.post(self.url, second).status_code, 409)
++        self.assertEqual(list(Invitation.objects.order_by("seat__number").values_list(
++            "registration_id", flat=True,
++        )), [self.a.current_registration_id, self.b.current_registration_id])
++        self.assertFalse(available_seats(self.activity.pk).exists())
++
++        now.return_value = event_time(10, 40)
++        self.make_candidate("0003", 3)
++        self.assertEqual(self.client.post(self.url, first).status_code, 409)
++        self.assertEqual(Invitation.objects.count(), 2)
++        self.assertEqual(list(available_seats(self.activity.pk)), [self.first_seat, self.second_seat])
++
++    @patch("events.invitations.timezone.now", return_value=event_time(11, 50))
++    def test_preview_honors_seat_skips_and_rejects_stale_candidate_or_round(self, now):
++        # 故事 2.1，FR-04、AC-06。
++        stale_candidate = self.preview(self.first_seat)
++        skip_candidate(
++            self.activity.pk, self.first_seat.pk, self.a.pk, organizer_id=self.organizer.pk,
++            reason="本轮暂时无法到场", vacancy_round=self.first_seat.vacancy_round,
++        )
++        stale_round = self.preview(self.first_seat)
++        self.assertEqual(stale_round["expected_registration_id"], self.b.current_registration_id)
++        self.assertEqual(self.preview(self.second_seat)["expected_registration_id"], self.a.current_registration_id)
++        self.assertEqual(self.client.post(self.url, stale_candidate).status_code, 409)
++        self.first_seat.vacancy_round += 1
++        self.first_seat.save(update_fields=("vacancy_round",))
++        self.assertEqual(self.preview(self.first_seat)["expected_registration_id"], self.a.current_registration_id)
++        self.assertEqual(self.client.post(self.url, stale_round).status_code, 409)
++        self.assertFalse(Invitation.objects.exists())
++
++    @patch("events.invitations.timezone.now", return_value=event_time(11, 50))
++    def test_rejects_stop_time_wrong_roles_and_foreign_seat(self, now):
++        # 故事 2.1-3，FR-11、AC-02、AC-05。
++        submission = self.preview(self.first_seat)
++        other_activity = Activity.objects.get(pk=self.activity.pk)
++        other_activity.pk = None
++        other_activity.save(force_insert=True)
++        other_seat = Seat.objects.create(activity=other_activity, number=1)
++        self.assertEqual(self.client.post(self.url, {**submission, "seat_id": other_seat.pk}).status_code, 409)
++        other_url = reverse("organizer_invitations", args=[other_activity.pk])
++        self.assertEqual(self.client.get(other_url).status_code, 403)
++        self.assertEqual(self.client.post(other_url, submission).status_code, 403)
++
++        for role in (ActivityStaff.Role.CHECK_IN, ActivityStaff.Role.FINANCE):
++            with self.subTest(role=role):
++                staff = get_user_model().objects.create_user(username=role.value)
++                ActivityStaff.objects.create(activity=self.activity, user=staff, role=role)
++                other_client = Client()
++                other_client.force_login(staff)
++                self.assertEqual(other_client.get(self.url).status_code, 403)
++                self.assertEqual(other_client.post(self.url, submission).status_code, 403)
++
++        now.return_value = event_time(12, 0)
++        stopped_page = self.client.get(self.url)
++        self.assertContains(stopped_page, "停止发出邀请")
++        self.assertContains(stopped_page, "可用席位（2）")
++        self.assertNotContains(stopped_page, "确认发邀请")
++        self.assertEqual(self.client.post(self.url, submission).status_code, 409)
++        self.assertFalse(Invitation.objects.exists())
++        self.assertEqual(list(available_seats(self.activity.pk)), [self.first_seat, self.second_seat])
++        self.assertEqual(list(Registration.objects.order_by("queue_sequence").values_list(
++            "status", "queue_sequence",
++        )), [(Registration.Status.WAITLISTED, 1), (Registration.Status.WAITLISTED, 2)])
++
++    @patch("events.invitations.timezone.now", return_value=event_time(11, 50))
++    def test_rejects_invalid_form_and_requires_csrf(self, now):
++        submission = self.preview(self.first_seat)
++        for field in submission:
++            with self.subTest(field=field):
++                self.assertEqual(self.client.post(self.url, {**submission, field: ""}).status_code, 400)
++        csrf_client = Client(enforce_csrf_checks=True)
++        csrf_client.force_login(self.organizer)
++        self.assertEqual(csrf_client.post(self.url, submission).status_code, 403)
++        self.assertFalse(Invitation.objects.exists())
++
++    @patch("events.invitations.timezone.now", return_value=event_time(11, 50))
++    def test_paginates_previews_and_accepts_a_csrf_protected_later_page_form(self, now):
++        # 故事 2.1-1、2.1-2，FR-04、FR-11、AC-02、AC-05。
++        self.activity.capacity = 42
++        self.activity.save(update_fields=("capacity",))
++        Seat.objects.bulk_create([
++            Seat(activity=self.activity, number=number) for number in range(42, 2, -1)
++        ])
++        csrf_client = Client(enforce_csrf_checks=True)
++        csrf_client.force_login(self.organizer)
++        second_url = f"{self.url}?page=2"
++        with patch("events.invitation_views.next_candidate", wraps=next_candidate) as preview:
++            first = csrf_client.get(self.url)
++            self.assertContains(first, "可用席位（42）")
++            self.assertContains(first, 'href="?page=2"')
++            self.assertEqual(
++                [row["seat"].number for row in first.context["vacancies"]], list(range(1, 21)),
++            )
++            self.assertEqual(preview.call_count, 20)
++            preview.reset_mock()
++            second = csrf_client.get(second_url)
++            self.assertEqual(preview.call_count, 20)
++
++        self.assertContains(second, 'href="?page=1"')
++        self.assertContains(second, 'href="?page=3"')
++        self.assertContains(second, f'action="{second_url}"', count=20)
++        vacancies = second.context["vacancies"]
++        self.assertEqual([row["seat"].number for row in vacancies], list(range(21, 41)))
++        self.assertTrue(all(row["form"] is not None for row in vacancies))
++
++        vacancy = vacancies[-1]
++        submission = {}
++        for field in vacancy["form"].hidden_fields():
++            self.assertContains(second, str(field), html=True)
++            submission[field.name] = field.value()
++        csrf_token = str(second.context["csrf_token"])
++        self.assertContains(second, f'name="csrfmiddlewaretoken" value="{csrf_token}"')
++        submission["csrfmiddlewaretoken"] = csrf_token
++
++        receipt = csrf_client.post(second_url, submission)
++        self.assertContains(receipt, "邀请已发出，席位已保留")
++        self.assertContains(receipt, f'href="{second_url}"')
++        invitation = Invitation.objects.get()
++        self.assertEqual(invitation.seat_id, vacancy["seat"].pk)
++        self.assertEqual(invitation.registration_id, self.a.current_registration_id)
++        self.assertEqual(invitation.vacancy_round, vacancy["seat"].vacancy_round)
++        self.assertEqual(str(invitation.request_id), submission["request_id"])
++        self.assertEqual(invitation.status, Invitation.Status.PENDING)
++
++        replay = csrf_client.post(second_url, submission)
++        self.assertNotContains(replay, receipt.context["response_url"], status_code=409)
++        self.assertEqual(replay.context["page_obj"].number, 2)
++        self.assertEqual(Invitation.objects.count(), 1)
