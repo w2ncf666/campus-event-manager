@@ -1,7 +1,7 @@
 ---
 story: "1.3"
 key: 1-3-limited-signup
-status: review
+status: done
 ---
 
 # 故事 1.3 限额报名与候补顺序

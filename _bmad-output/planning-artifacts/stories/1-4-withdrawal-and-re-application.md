@@ -1,7 +1,7 @@
 ---
 story: "1.4"
 key: 1-4-withdrawal-and-re-application
-status: review
+status: done
 ---
 
 # 故事 1.4 报名退出、重报与本人状态
