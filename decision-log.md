@@ -64,31 +64,31 @@
 
 - **触发** 2026-11-24，候补邀请负责人转述现场负责人读完 PR #4 的评审意见。
 - **AI 建议** 架构初稿已有共用名单、统一席位事务和 Excel 每人一行的设计，现场补位和签到的共同回滚边界留待评审确定。[架构初稿](https://github.com/w2ncf666/campus-event-manager/blob/439fd4ea22fbc4e9dc58719672b69e30f9bf907a/_bmad-output/planning-artifacts/architecture.md#共享数据结构)
-- **组员判断与依据** 实质修改。现场负责人要求补位和签到共用同一席位，并在同一个事务提交，避免写入失败时留下有席位却未签到的记录。被释位的人后来补位签到仍只导出一行，保留释位和阶段缺席历史。[评审定稿](https://github.com/w2ncf666/campus-event-manager/commit/3a009a4e1c9ca5247dafd7415b2fe8fc2a590392)
+- **组员判断与依据** 实质修改。现场负责人要求补位和签到共用同一席位，并在同一个事务提交，避免写入失败时留下有席位却未签到的记录。被释位的人后来补位签到仍只导出一行，保留释位和阶段缺席历史。[现场评审修订](https://github.com/w2ncf666/campus-event-manager/commit/7c1f0bb849f97b3ee2452e1c6063a386f978c934)
 - **影响** 架构、项目规约与故事加入同时提交、失败回滚和重试断言，同时明确 Excel 回读需保留历史。[现场补位故事](_bmad-output/planning-artifacts/stories/3-2-on-site-admission.md) · [导出故事](_bmad-output/planning-artifacts/stories/3-4-counts-and-excel-export.md)
 - **事后验证** 自动用例模拟签到写入失败，确认席位一起回滚且重试只成功一次。联调回读确认释位后再入场的人员仍只出一行，保留释位与阶段缺席记录。[回滚与重试用例](backend/events/test_admission.py#L223) · [Excel 回读](docs/demo-evidence/run-result.txt)
 
 ## D-009 统一报名轮次与有效留位的容量口径
 
 - **触发** 2026-11-24，报名负责人阅读 PR #4 后由候补邀请负责人转述两项评审意见。
-- **AI 建议** 架构初稿在参与者表中保存当前报名状态和候补序号，邀请指向候补人。报名、邀请和现场共用席位。[架构初稿](https://github.com/w2ncf666/campus-event-manager/blob/439fd4ea22fbc4e9dc58719672b69e30f9bf907a/_bmad-output/planning-artifacts/architecture.md#共享数据结构)
-- **组员判断与依据** 实质修改。报名负责人确认同场同学号沿用参与者 ID，退出重报另建报名轮次和序号，让旧报名可追溯、旧邀请随原轮次失效。有效留位计入容量，避免已留的席位再次分配。[评审定稿](https://github.com/w2ncf666/campus-event-manager/blob/3a009a4e1c9ca5247dafd7415b2fe8fc2a590392/_bmad-output/planning-artifacts/architecture.md#报名负责人已确认的交接)
+- **AI 建议** 架构初稿在参与者表中保存当前报名状态和候补序号，邀请指向候补人。报名、邀请和现场共用席位，正式占用和有效留位已采用同一容量口径。[架构初稿](https://github.com/w2ncf666/campus-event-manager/blob/439fd4ea22fbc4e9dc58719672b69e30f9bf907a/_bmad-output/planning-artifacts/architecture.md#共享数据结构)
+- **组员判断与依据** 实质修改。报名负责人确认同场同学号沿用参与者 ID，退出重报另建报名轮次和序号，让旧报名可追溯、旧邀请随原轮次失效。报名验收明确了容量 16 时，15 席正式占用加 1 席有效留位即为满额。[评审定稿](https://github.com/w2ncf666/campus-event-manager/blob/3a009a4e1c9ca5247dafd7415b2fe8fc2a590392/_bmad-output/planning-artifacts/architecture.md#报名负责人已确认的交接)
 - **影响** 架构独立保存报名轮次并让邀请指向特定轮次。故事 1.1、1.3、1.4 补上容量口径和重报验收。[架构定稿](_bmad-output/planning-artifacts/architecture.md)
 - **事后验证** #5 上复跑两项用例。容量 16 时，15 席正式加 1 席有效留位，新报名进入候补。退出重报保留参与者 ID，产生新报名序号，旧邀请失效。[报名侧用例](backend/events/test_shared_roster.py#L91) · [公共底座 PR #5](https://github.com/w2ncf666/campus-event-manager/pull/5)
 
 ## D-010 签到名单改用掩码学号
 
 - **触发** 2026-11-28，候补模块负责人走查 [现场 PR #6](https://github.com/w2ncf666/campus-event-manager/pull/6)。
-- **AI 初稿** 签到页在当前席位、候补队列和释位记录直接渲染完整学号。
+- **AI 初稿** 签到页在当前席位、候补队列和释位记录直接渲染完整学号。[评审前模板](https://github.com/w2ncf666/campus-event-manager/blob/42dd0e111a73075b81a027cf8b4ba1528a393e40/backend/events/templates/onsite/roster.html#L15-L89)
 - **组员判断与依据** 实质修改。现场列表只需要能区分人员的学号信息。完整学号由签到岗在核验时输入。
 - **影响与验证** 三处列表改为掩码显示。用 3.1-5 核对页面显示掩码且源码不含完整学号，另保留授权财务的 Excel 出席核对。[评审修正提交](https://github.com/w2ncf666/campus-event-manager/commit/2c46d6ce52c44d919f53e5eb46185954134bb660) · [掩码用例](backend/events/test_onsite_views.py#L116)
 
 ## D-011 到场与离场按请求去重
 
 - **触发** 2026-11-28，候补模块负责人在 PR #6 的评审中复现旧到场请求将已离场人员重新加入队列。
-- **AI 初稿** 服务按当前是否在场跳过相同状态。中间有离场操作时，旧到场请求会被当作新的登记。
+- **AI 初稿** 服务按当前是否在场跳过相同状态。中间有离场操作时，旧到场请求会被当作新的登记。[评审前服务](https://github.com/w2ncf666/campus-event-manager/blob/42dd0e111a73075b81a027cf8b4ba1528a393e40/backend/events/admission.py#L60-L114)
 - **组员判断与依据** 实质修改。绑定请求 ID 或轮次，使旧提交重试无法覆盖最新的在场状态。
-- **影响与验证** 到场和离场登记以活动内 UUID 去重，记录与状态在同一事务提交。用 3.2-5 验证两个方向的延迟重试，以及主动重新到场。[评审修正提交](https://github.com/w2ncf666/campus-event-manager/commit/2c46d6ce52c44d919f53e5eb46185954134bb660) · [浏览器请求重放用例](backend/events/test_onsite_views.py#L138)
+- **影响与验证** 到场和离场登记以活动内 UUID 去重，记录与状态在同一事务提交。用 3.2-5 验证两个方向的延迟重试，以及主动重新到场。[评审修正提交](https://github.com/w2ncf666/campus-event-manager/commit/2c46d6ce52c44d919f53e5eb46185954134bb660) · [服务层用例](backend/events/test_admission.py#L162) · [浏览器请求重放用例](backend/events/test_onsite_views.py#L138)
 
 ## D-012 先合入报名模块，再接回现场模块
 
