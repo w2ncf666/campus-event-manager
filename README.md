@@ -40,6 +40,7 @@ $env:DATABASE_ENGINE = 'sqlite'
 - [产品简述](_bmad-output/planning-artifacts/product-brief.md) · [PRD v0.2](_bmad-output/planning-artifacts/PRD.md) · [组会决议与分工](_bmad-output/planning-artifacts/组会决议与分工.md)
 - [架构与共用名单](_bmad-output/planning-artifacts/architecture.md) · [项目规约](_bmad-output/planning-artifacts/project-context.md) · [史诗与故事](_bmad-output/planning-artifacts/epics.md) · [冲刺状态](_bmad-output/implementation-artifacts/sprint-status.yaml)
 - [演示与联调证据](docs/demo.md) · [现场验收与手机测速](docs/onsite-validation.md) · [实验 A](docs/experiment-a.md) · [候补模块决策交接](docs/decision-handoff.md)
+- [人机决策日志](decision-log.md) · [项目复盘](retrospective.md)
 
 M1（PRD 评审）和 M2（架构答辩）已通过。根据老师后续通知，按现有需求完成，实验 B 免做。截止前提交本仓库的 GitHub 链接。 [课程 GitHub 仓库](https://github.com/w2ncf666/campus-event-manager)
 

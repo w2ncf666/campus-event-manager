@@ -57,4 +57,11 @@ X 修正补丁第一次运行时，新增测试从 HTML 取出的 UUID 是字符
 - [X 验收版补丁](experiment-a-evidence/X-final.patch) · [Y 验收版补丁](experiment-a-evidence/Y-final.patch)
 - [X 的 BMAD 实施规格](experiment-a-evidence/X-spec.md) · [统一宿主验证脚本](experiment-a-evidence/host-check.py)
 
-复核时，在独立目录使用 `380179c`，通过 `git apply` 应用所需补丁。安装基线 `backend/requirements.txt` 后，从该目录的 `backend` 运行 `python manage.py test events --noinput`。需要复现 120 席查询或到期后表单提示时，另运行 `python <host-check.py 的绝对路径> X final`，Y 组将 `X` 改为 `Y`。首版补丁使用参数 `first`。
+在包含实验材料的仓库根目录导出基线和证据。Windows 上用以下命令保留源码与补丁的 LF 换行。
+
+```powershell
+git -c core.autocrlf=false archive --format=zip -o experiment-a-baseline.zip 380179c backend
+git -c core.autocrlf=false archive --format=zip -o experiment-a-evidence.zip HEAD docs/experiment-a-evidence
+```
+
+把两个归档解压到仓库外的同一个新目录，在该目录用 `git apply docs/experiment-a-evidence/X-final.patch` 应用补丁。其他版本替换补丁文件名，每个版本各用一份基线。安装基线 `backend/requirements.txt` 后，从 `backend` 用 SQLite 运行 `python manage.py test events --noinput`。需要复现 120 席查询或到期后表单提示时，另运行 `python ../docs/experiment-a-evidence/host-check.py X final`，Y 组将 `X` 改为 `Y`。首版补丁使用参数 `first`。
