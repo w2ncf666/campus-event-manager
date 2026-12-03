@@ -27,7 +27,7 @@ $env:DATABASE_ENGINE = 'sqlite'
 
 - 2026-12-01 从 `5caa23b` 的全新工作区按 README 创建虚拟环境并安装依赖，空库迁移和 Django 检查均通过。在 `127.0.0.1:8000` 启动后，Chrome 实际走完四个角色的流程及 Excel 下载回读。SQLite 共 81 项测试，76 项通过，5 项 MySQL 行锁用例跳过。 [复核提交](https://github.com/w2ncf666/campus-event-manager/commit/5caa23bc609e657dedb1ec502af679c7f6510183) · [README 启动步骤](../README.md#启动与验证)
 - NFR-01 的 MySQL 8.4.13/InnoDB 证据来自 `173e1cb`。空库迁移后 81 项全通过，含两个独立连接争最后一席及重放。复核版本使用同一后端源码。 [MySQL CI 日志](https://github.com/w2ncf666/campus-event-manager/actions/runs/46443199987/job/141933492558)
-- NFR-02 用 iPhone 15、Safari 和同一个 Wi-Fi 测了 100 人的模拟名单。10 次耗时为 0.83–1.30 秒，全部在 2.0 秒内。结果对应录屏中的局域网部署，版本证据待补。 [十次原始计时](onsite-validation.md#2026-年-11-月-30-日录屏实测)
+- NFR-02 用 iPhone 15、Safari 和同一个 Wi-Fi 测了 100 人的模拟名单。10 次耗时为 0.83–1.30 秒，全部在 2.0 秒内。测速对应局域网部署 `1a83a46`，版本由本机启动记录和 Git reflog 追溯确认。 [部署依据及十次原始计时](onsite-validation.md#2026-年-11-月-30-日录屏实测)
 
 | 抽查需求 | 架构决策 | 故事 | 测试证据 |
 | --- | --- | --- | --- |
@@ -36,11 +36,11 @@ $env:DATABASE_ENGINE = 'sqlite'
 
 ## 故事验收状态
 
-[冲刺表](../_bmad-output/implementation-artifacts/sprint-status.yaml)共有 13 个故事，12 个为 `done`。3.1 的功能用例和真机计时已通过，等测速部署版本补齐后关闭评审。
+[冲刺表](../_bmad-output/implementation-artifacts/sprint-status.yaml)的 13 个故事均为 `done`。3.1 的功能用例、真机计时和部署版本证据已齐备。
 
 | 故事 | 验收依据 | 当前状态 |
 | --- | --- | --- |
 | 1.1、2.1–2.5 公共表与候补 | MySQL 空库迁移、共享席位与报名轮次测试、候补 HTTP 测试及录像验证。另复核同一席位在正式占用后重新空出，旧轮次跳过仍可追溯，原候补可在新轮次恢复顺序。 [PR #5](https://github.com/w2ncf666/campus-event-manager/pull/5) · [PR #8](https://github.com/w2ncf666/campus-event-manager/pull/8) | `done` |
 | 1.2–1.4 活动、身份和报名 | 活动发布、本人访问与换发、末席并发、容量口径和退出重报名测试。 [PR #7](https://github.com/w2ncf666/campus-event-manager/pull/7) | `done` |
 | 3.2–3.4 补位、释位与导出 | 同席补位签到、到场请求重放、释位与历史、授权导出和 Excel 回读均有对应的自动化证据。 [PR #6](https://github.com/w2ncf666/campus-event-manager/pull/6) | `done` |
-| 3.1 签到与晚到保护 | 名单刷新、签到幂等、岗位、晚到和掩码学号用例已通过。真机达到计时门槛，待补测速部署提交号。 [PR #9](https://github.com/w2ncf666/campus-event-manager/pull/9) | `review` |
+| 3.1 签到与晚到保护 | 名单刷新、签到幂等、岗位、晚到和掩码学号用例已通过。真机在 `1a83a46` 上 10 次计时均达标。 [现场验收](onsite-validation.md#nfr-02-真机计时) | `done` |
