@@ -2,6 +2,8 @@
 
 负责人发布活动并设置报名时间和名额。学生用本场个人凭证报名，满员后进入候补。负责人按空位顺序发邀请，学生接受后，签到岗刷新即可看到正式席位。开场后可签到、按规则释位和补位，财务在活动结束后按权限导出 Excel。
 
+[小组提交版 Word README](README.docx)
+
 ## 启动与验证
 
 项目使用 Python 3.14.10、Django 5.2.19、MySQL 8.4.13/InnoDB、mysqlclient 2.2.8 和 Django 模板。先在 PowerShell 中用 `python --version` 确认当前解释器是 Python 3.14，再从仓库根目录启动 SQLite 演示。
